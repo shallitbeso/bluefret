@@ -452,5 +452,5 @@ header{margin-inline:calc(-1*env(safe-area-inset-left)) calc(-1*env(safe-area-in
 /* Safari does not blend the artwork with the root background, so give it a backdrop here. */
 .hero{isolation:isolate;background:var(--paper)}
 .hero:before{content:"";position:absolute;inset:0;opacity:.05;background-image:url("grain.svg")}
-/* The artwork is ink on white: invert it so the page shows through, then restore the hues. */
-@media(prefers-color-scheme:dark){.hero img{mix-blend-mode:screen;filter:invert(1) hue-rotate(180deg)}}
+/* jazz-dark.webp is the same artwork on a transparent ground, so it needs no blending. */
+@media(prefers-color-scheme:dark){.hero img{mix-blend-mode:normal}}
