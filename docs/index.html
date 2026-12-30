@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>BlueFret · 爵士吉他练习室</title>
+<meta name="description" content="点击吉他指板，听辨和弦，循序练习传统爵士吉他的和弦、琶音、音阶与和声进行。">
+<link rel="stylesheet" href="style.css?v=jazz3">
+<link rel="icon" href="mark.svg">
+</head>
+<body>
+<header><div class="wrap bar">
+<a href="#practice" class="brand" aria-label="BlueFret 基础练习"><img src="mark.svg" alt="" width="42" height="42">BlueFret</a>
+<nav id="nav"></nav>
+<div class="tools"><button data-do="saved" aria-label="我的收藏"><i data-icon="heart"></i><span>我的收藏</span></button><b></b><button data-do="settings" aria-label="练习设置" title="练习设置"><i data-icon="settings"></i></button></div>
+</div></header>
+<main class="wrap">
+<section class="hero"><div><div class="kicker"><b></b><span id="eyebrow">JAZZ GUITAR STUDIO</span></div><h1 id="heading">爵士吉他练习室</h1></div><img src="jazz.jpg" alt="" fetchpriority="high"></section>
+<div id="view"></div>
+<footer><span>BlueFret</span><span>标准调弦　 E · A · D · G · B · E</span></footer>
+</main>
+<dialog id="modal" aria-labelledby="dialogHeading"></dialog>
+<div id="toast" role="status"></div>
+<script src="music.js?v=jazz3"></script><script src="connect.js?v=jazz3"></script><script src="audio.js?v=jazz3"></script><script src="app.js?v=jazz3"></script><script src="trainer.js?v=jazz3"></script>
+</body></html>
