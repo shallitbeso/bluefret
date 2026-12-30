@@ -36,8 +36,7 @@ h1{font-size:clamp(2.75rem,4.1vw,3.55rem);font-weight:850;line-height:1.2;letter
 .tabline{justify-content:space-between;border-bottom:1px solid var(--line);height:66px;padding:0 34px}
 .tabs{gap:38px;height:100%}
 .tabs button{height:100%;position:relative;font-size:1.125rem;font-weight:600;color:var(--soft);padding:0 5px;gap:10px}
-.tabline>button{color:var(--muted);font-size:.9rem;gap:7px}
-.tabline>button:hover,.tabs button:hover{color:var(--blue)}
+.tabs button:hover{color:var(--blue)}
 .inside{padding:25px 34px 0}
 .filters{gap:14px}
 .select,.segmented,.secondary,.square,.counter,.measures button{border:1px solid var(--edge);border-radius:9px;background:var(--card)}
@@ -191,7 +190,6 @@ dialog::backdrop{background:#141a2955;backdrop-filter:blur(3px)}
  .kicker{font-size:.625rem;letter-spacing:1.5px;gap:7px;margin:0 0 9px}.kicker b{width:20px;height:2px}
  h1{font-size:clamp(1.65rem,5.9vw,2.3rem)}.panel,article{border-radius:14px}
  .tabline{height:55px}.tabs{gap:21px}.tabs button{font-size:1rem;gap:6px;padding:0}.tabs svg{width:17px}
- .tabline>button{font-size:.8125rem;gap:4px}
  .inside{padding:16px 14px 0}.tabline,.player{padding-inline:14px}
  .filters{display:grid;grid-template-columns:minmax(68px,1fr) 2.4fr;gap:9px}
  .select{height:40px;min-width:0}.select.root span{display:block}.select select{width:100%;min-width:0;padding-right:25px;font-size:.89rem}.select svg{right:7px}
@@ -220,13 +218,17 @@ dialog::backdrop{background:#141a2955;backdrop-filter:blur(3px)}
  .tabs{gap:15px}.tabs button{gap:4px}.tabs button svg{width:16px}
  .quiz-top .segmented button{padding-inline:7px}.quiz-top{font-size:.825rem}
 }
-@media(max-width:375px){.tabs svg,.tabline>button svg{display:none}.legend button{font-size:0;gap:0}.volume input{width:48px}.position{width:calc(100% - 148px)}.segmented button{padding-inline:8px}}
+@media(max-width:375px){.tabs svg{display:none}.legend button{font-size:0;gap:0}.volume input{width:48px}.position{width:calc(100% - 148px)}.segmented button{padding-inline:8px}}
 
 .related{margin-left:20px}.text-link{vertical-align:middle}
 @media(max-width:720px){.neck-area{min-width:0}.neck-area .note.ghost{font-size:.78rem}.progress .display{justify-self:end}.hero img{right:-1%}}
 @media(max-width:510px){.hero img{right:-13%}.related{margin-left:14px}.text-link{font-size:.865rem}}
 @media(max-width:355px){.neck-area{--size:28px}.related{margin-left:9px}.text-link{font-size:.8rem}}
 .shape-pick{display:flex;align-items:center}
+.arp-layout{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-top:12px;color:var(--muted);font-size:.875rem}
+.arp-layout .layout{margin:0}
+.arp-layout .layout button{min-height:29px;padding-inline:12px}
+.note.equivalent:not(.lit){background:var(--card);color:var(--blue);border:2px dashed var(--blue);box-shadow:none}
 .shape button{padding-inline:15px}
 .shape [aria-pressed=true]{background:var(--fill)!important;color:#fff!important}
 .shape-tag{font-size:.9rem;font-weight:650;padding:4px 9px;background:var(--tint);border-radius:6px;color:var(--blue);white-space:nowrap}

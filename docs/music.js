@@ -61,6 +61,69 @@ const caged=[
  {label:'E 型',key:4,frets:[[0],[-1,2],[1,2],[1],[0],[-1,0]]},
  {label:'D 型',key:2,frets:[[2],[0],[-1,0],[-1,2],[2,3],[2]]}
 ]
+// C reference fingerings, sixth to first string. Keep the choice of string
+// even when an equivalent pitch lies closer on a neighbouring string.
+const illustratedShapes={
+ maj7:{
+  A:[[3,7],[3,7],[5],[4,5],[5],[3,7]],
+  G:[[7,8],[7],[5,9],[5],[5,8],[7,8]],
+  E:[[7,8],[7,10],[9,10],[9],[8],[7,8]],
+  D:[[8,12],[10],[9,10],[9,12],[12],[8,12]],
+  C:[[12,15],[14,15],[14],[12],[12,13],[12,15]]
+ },
+ m7:{
+  A:[[3,6],[3,6],[5],[3,5],[4],[3,6]],
+  G:[[6,8],[6],[5,8],[5,8],[8],[6,8]],
+  E:[[8,11],[10],[8,10],[8],[8,11],[8,11]],
+  D:[[11],[10,13],[10,13],[12],[11,13],[11]],
+  C:[[15],[13,15],[13],[12,15],[13,16],[15]]
+ },
+ '7':{
+  A:[[3],[1,3],[2,5],[3,5],[5],[3,6]],
+  G:[[6,8],[7],[5,8],[5,9],[8],[6,8]],
+  E:[[8],[7,10],[8,10],[9],[8,11],[8]],
+  D:[[12],[10,13],[10,14],[12],[11,13],[12]],
+  C:[[12,15],[13,15],[14],[12,15],[13],[12,15]]
+ },
+ '9':{
+  A:[[3,6],[3,5],[2,5],[3,5],[3,5],[3,6]],
+  G:[[6,8],[5,7],[5,8],[5,7],[5,8],[6,8]],
+  E:[[8,10],[7,10],[8,10],[7,9],[8,11],[8,10]],
+  D:[[10,12],[10,13],[10,12],[9,12],[11,13],[10,12]],
+  C:[[12,15],[13,15],[12,14],[12,15],[13,15],[12,15]]
+ }
+}
+const shapeVariants={
+ 'm7♭5':['m7',[7],'从小七开始，把每个 5 降低一品，变成 ♭5。'],
+ dim7:['m7',[7,10],'先从小七降五音得到半减七，再把 ♭7 降低一品，变成 𝄫7。'],
+ '6':['7',[10],'从属七开始，把每个 ♭7 降低一品，变成 6。'],
+ m6:['m7',[10],'从小七开始，把每个 ♭7 降低一品，变成 6。']
+}
+function illustratedShape(root,pos,symbol,point){
+ const letter=caged[pos].label[0]
+ const [family,lower,change]=shapeVariants[symbol]||[symbol,[],'']
+ const layout=illustratedShapes[family][letter]
+ const notes=layout.map((row,s)=>row.map(f=>f-Number(lower.includes(mod(tunings[s]+f)))))
+ // Register all qualities against the same anchor, including the high C form.
+ const anchor={A:3,G:5,E:8,D:10,C:12}[letter]
+ let shift=root-(root+anchor>12?12:0)
+ // Leave room for the lowest altered degree so changing quality never jumps an octave.
+ const lowest={A:0,G:4,E:7,D:8,C:11}[letter]
+ if(shift+lowest<0)shift+=12
+ const first=Math.max(1,Math.min(...notes.flat())+shift)
+ const last=Math.max(...notes.flat())+shift
+ const index=Math.max(first,Math.min(first+1,last-3))
+ function place(s,f){
+  const fret=f+shift
+  const hand=Math.max(1,Math.min(index,notes[s][0]+shift))
+  const finger=fret===0?0:Math.min(4,Math.max(1,fret-hand+1))
+  return point(s,fret,finger)
+ }
+ const points=notes.flatMap((row,s)=>row.map(f=>place(s,f)))
+ // Only the G forms of maj7 and dominant 7 show a second location for E.
+ const alternate=letter==='G'?(family==='maj7'?place(3,9):family==='7'?place(4,5):null):null
+ return {points,alternate,change}
+}
 function arpeggioShape(root,pos,degrees,point){
  const shape=caged[pos], major=[0,4,7,11]
  const notes=shape.frets.flatMap((frets,s)=>frets.map(offset=>{
@@ -101,7 +164,8 @@ function spell(root,degree,rootName=roots[root]){
 function lesson(o){
  let {mode,root,type,pos}=o, row=[chords,arpeggios,scales][mode][type]
  let degrees=row[2].split(' '), pcs=degrees.map(d=>mod(root+interval(d))), names=degrees.map(d=>spell(root,d,o.rootName))
- let points=[]
+ const layout=mode===1&&pos<caged.length&&o.layout!=='legacy'?'chart':'legacy'
+ let points=[],alternate=null,change=''
  function point(s,f,finger){let m=tunings[s]+f,i=pcs.indexOf(m%12);return {s,f,m,i,finger,name:names[i],degree:degrees[i]}}
  if(!mode&&pos>=3){
   points=dropTwo(pos,pcs,point)
@@ -111,7 +175,10 @@ function lesson(o){
   if(base+Math.min(...steps)<1)base+=12
   steps.forEach((x,j)=>{if(x!==null)points.push(point(start+j,base+x,fingers[fi++]))})
  }else if(mode===1 && pos<caged.length){
-  points=arpeggioShape(root,pos,degrees,point)
+  if(layout==='chart'){
+   const shape=illustratedShape(root,pos,row[1],point)
+   points=shape.points;alternate=shape.alternate;change=shape.change
+  }else points=arpeggioShape(root,pos,degrees,point)
  }else{
   // The three older octave exercises remain available via prior bookmarks.
   let route=mode===1?pos-caged.length:pos
@@ -131,7 +198,7 @@ function lesson(o){
    points.push(p)
   }
  }
- return {root,type,mode,pos,points,names,degrees,pcs,point,title:(o.rootName||roots[root])+(mode===2?' '+row[1]:row[1])+(!mode&&pos>=3&&points[0].i?'/'+points[0].name:''),name:row[0].replace('和弦',m=>mode===1?'琶音':m),tip:row.at(-1)}
+ return {root,type,mode,pos,layout,points,alternate,change,names,degrees,pcs,point,title:(o.rootName||roots[root])+(mode===2?' '+row[1]:row[1])+(!mode&&pos>=3&&points[0].i?'/'+points[0].name:''),name:row[0].replace('和弦',m=>mode===1?'琶音':m),tip:row.at(-1)}
 }
 const sequences=[
  ['大调 ii–V–I','ii7 V7 Imaj7',[[2,1,0],[7,2,1],[0,0,0]],'听第二个和弦的七音向下走半音，落到主和弦的三音。'],

@@ -14,16 +14,16 @@ const keys = Array.from({length:12}, (_,i) => i)
 
 test('CAGED anchors, ascending pitches and coverage in all keys', () => {
   const anchors = ['52','53','631','641','42']
-  for (const root of keys) for (const type of arpeggios.keys()) for (const pos of anchors.keys()) {
-    const a = lesson({mode:1, root, type, pos})
+  for (const layout of ['chart','legacy']) for (const root of keys) for (const type of arpeggios.keys()) for (const pos of anchors.keys()) {
+    const a = lesson({mode:1, root, type, pos, layout})
     const p = a.points
-    assert.equal(p.filter(n=>n.i===0).map(n=>6-n.s).join(''), anchors[pos])
+    assert.equal(p.filter(n=>n.i===0).map(n=>6-n.s).join(''), layout==='chart'&&type===0&&pos===4?'641':anchors[pos])
     assert.equal(new Set(p.map(n=>n.s)).size, 6)
     assert.equal(new Set(p.map(n=>n.i)).size, a.degrees.length)
     assert.ok(p.every((n,i)=>n.name && n.f>=0 && n.f<=20 && (!i || n.m>p[i-1].m)))
     if (a.degrees.includes('9')) {
       const ninths = p.filter(n=>n.degree==='9')
-      assert.equal(ninths.length, 2)
+      assert.equal(ninths.length, layout==='chart'&&pos>=3?3:2)
       assert.ok(ninths.every(n=>n.m%12===(root+2)%12))
     }
   }
@@ -76,5 +76,42 @@ test('All 1,080 ii–V–I studies use five distinct positions and match the sel
       }
     }
     assert.equal(positions.size,5)
+  }
+})
+
+test('C reference charts from strings 6 to 1, in A G E D C order', () => {
+  const charts = {
+    maj7: ['3,7 3,7 5 4,5 5 3,7','7,8 7 5,9 5 5,8 7,8','7,8 7,10 9,10 9 8 7,8','8,12 10 9,10 9,12 12 8,12','12,15 14,15 14 12 12,13 12,15'],
+    m7: ['3,6 3,6 5 3,5 4 3,6','6,8 6 5,8 5,8 8 6,8','8,11 10 8,10 8 8,11 8,11','11 10,13 10,13 12 11,13 11','15 13,15 13 12,15 13,16 15'],
+    '7': ['3 1,3 2,5 3,5 5 3,6','6,8 7 5,8 5,9 8 6,8','8 7,10 8,10 9 8,11 8','12 10,13 10,14 12 11,13 12','12,15 13,15 14 12,15 13 12,15'],
+    '9': ['3,6 3,5 2,5 3,5 3,5 3,6','6,8 5,7 5,8 5,7 5,8 6,8','8,10 7,10 8,10 7,9 8,11 8,10','10,12 10,13 10,12 9,12 11,13 10,12','12,15 13,15 12,14 12,15 13,15 12,15']
+  }
+  for (const [symbol,forms] of Object.entries(charts)) {
+    const type=arpeggios.findIndex(row=>row[1]===symbol)
+    forms.forEach((frets,index)=>{
+      const pos=(index+1)%5
+      const a=lesson({mode:1,root:0,type,pos})
+      assert.equal([0,1,2,3,4,5].map(s=>a.points.filter(n=>n.s===s).map(n=>n.f).join(',')).join(' '), frets)
+      if(pos===2 && ['maj7','7'].includes(symbol)){
+        const alt=a.alternate
+        assert.equal([6-alt.s,alt.f].join('/'),symbol==='maj7'?'3/9':'2/5')
+        assert.equal(a.points.filter(n=>n.m===alt.m).length,1)
+      }else assert.equal(a.alternate,null)
+    })
+  }
+})
+
+test('Changing quality moves only the indicated degree on the same string',()=>{
+  for(const root of keys) for(let pos=0;pos<5;pos++){
+    const get=symbol=>lesson({mode:1,root,pos,type:arpeggios.findIndex(row=>row[1]===symbol)})
+    for(const [from,to,degree] of [['m7','m7♭5','5'],['m7♭5','dim7','♭7'],['7','6','♭7'],['m7','m6','♭7']]){
+      const a=get(from),b=get(to)
+      assert.equal(b.points.length,a.points.length)
+      a.points.forEach((n,i)=>{
+        assert.equal(b.points[i].s,n.s)
+        assert.equal(b.points[i].f,n.f-Number(n.degree===degree))
+      })
+      if(b.alternate)assert.equal(b.points.filter(n=>n.m===b.alternate.m).length,1)
+    }
   }
 })
