@@ -68,6 +68,7 @@ function board(l){
  let left=p=>(prefs.reverse?100-p:p)+'%',fx=f=>left((f-start-.5)*100/span)
  let shapeTag=l.study?'':l.mode===1?'<span class="shape-tag">'+shapeLabel(l)+'</span>':''
  let html='<div class="board-title"><div class="identity"><strong>'+l.title+'</strong>'+shapeTag+(l.study?'':favButton(l))+'<span class="mini-notes">'+l.names.join('　')+'</span></div><div class="legend"><span><i></i>根音</span><span><i></i>'+(l.mode===2?'音阶音':'和弦音')+'</span>'+(!l.study&&display!==2?'<button data-do="others" title="显示其他音位" aria-label="其他音位" aria-pressed="'+prefs.others+'"><b class="switch"></b>其他音位</button>':'')+'</div></div>'
+ if(l.study&&hideHints)return '<div class="blind"><strong>'+l.title+'</strong><span>在 '+l.range.join('–')+' 品找出旋律。点击上面的圆点可单独试听。</span></div>'
  html+='<div class="scroll" tabindex="0" aria-label="交互吉他指板"><div class="neck-area '+(open?'has-open ':'')+(prefs.reverse?'reverse':'')+'"><div class="neck '+(start===0?'nut':'')+'">'
  if(open)html+='<span class="fret-num open-zero" title="空弦">0</span>'
  for(let f=start+1;f<=end;f++){
@@ -205,13 +206,14 @@ function saveVolume(v){
  $('#volume').value=v;$('#volume').style.setProperty('--v',v+'%')
  $('[data-do=mute]').innerHTML=icon(v?'volume':'mute',22);write('prefs',prefs)
 }
-function tempo(v){prefs.bpm=Math.max(35,Math.min(220,Math.round(v||prefs.bpm)));$('#bpm').value=prefs.bpm;write('prefs',prefs)}
+function tempo(v){prefs.bpm=Math.max(35,Math.min(220,Math.round(v||prefs.bpm)));$('#bpm').value=prefs.bpm;write('prefs',prefs);refreshTransport()}
 document.addEventListener('input',e=>{if(e.target.id==='volume')saveVolume(+e.target.value)})
 document.addEventListener('change',e=>{
  let v=+e.target.value
  if(e.target.id==='bpm'){tempo(v);return}
  switch(e.target.id){
   case 'root':root=v;break
+  case 'ending':course.ending=v;loadStudy();break
   case 'studyKey':course.key=v;loadStudy();break
   case 'type':setType(v);break
   case 'position':positions[mode]=v;if(!mode)normalPos=v;break
@@ -235,6 +237,9 @@ document.addEventListener('click',e=>{
   case 'display':display=i;break
   case 'note':hear([current().point(+b.dataset.s,+b.dataset.f)]);return
   case 'degree':hear([current().points.find(p=>p.i===i)]);return
+  case 'region':course.position=i;loadStudy();break
+  case 'feel':course.straight=i;loadStudy();break
+  case 'hints':hideHints=!hideHints;render();syncVisuals();return
   case 'step':course.step=i;loadStudy();break
   case 'backOnly':backOnly=i;break
   case 'barStudy':stop();selectStudyBar(i);hear(study.bars[i].backing);return
@@ -250,9 +255,8 @@ document.addEventListener('click',e=>{
   case 'mute':saveVolume(prefs.volume?0:lastVolume);return
   case 'loop':case 'metro':case 'others':case 'left':{
    let k=a==='left'?'reverse':a;prefs[k]=!prefs[k];write('prefs',prefs)
-   if(a==='loop'&&playing&&prefs.loop)stopAt=Infinity
    if(a==='metro'||a==='loop'){
-    updatePlayer()
+    updatePlayer();refreshTransport()
     if(!modal.open)notice((a==='metro'?'节拍器':'循环播放')+(prefs[k]?'已开启':'已关闭'))
    }else if(page!==2)refreshBoard()
    if(modal.open)settings()
@@ -294,5 +298,4 @@ document.addEventListener('keydown',e=>{
  }
 })
 for(let q of ['(max-width:510px)','(max-width:720px)'])matchMedia(q).addEventListener('change',()=>{if(page!==2)refreshBoard()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
 window.addEventListener('DOMContentLoaded',route)

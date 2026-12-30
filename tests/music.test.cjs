@@ -50,14 +50,31 @@ test('Single- and double-octave scales end on the expected tonic', () => {
   }
 })
 
-test('ii–V–I studies stay in position and match their accompaniment', () => {
-  for (const key of keys) for (const level of studies.keys()) {
-    const s=makeStudy(level,key)
-    assert.ok(!s.tip.includes('undefined'))
-    assert.equal(s.bars.length,3)
-    for (const b of s.bars) {
-      assert.ok(b.points.every(n=>n.name && n.finger>=1 && n.finger<=4 && n.f>=b.range[0] && n.f<=b.range[1]))
-      assert.deepEqual(new Set(b.backing.map(n=>n.m%12)),new Set(b.pcs))
+test('All 1,080 ii–V–I studies use five distinct positions and match the selected ending', () => {
+  for (const key of keys) for (const level of studies.keys()) for (const ending of [0,1,2]) {
+    const positions=new Set()
+    let reference
+    for(let pos=0;pos<5;pos++){
+      const s=makeStudy(level,key,pos,ending)
+      assert.ok(!s.tip.includes('undefined') && !s.link.includes('undefined'))
+      assert.equal(s.bars.length,ending===2?3:4)
+      const pitches=s.bars.flatMap(b=>b.slots).filter(Boolean)
+      positions.add(pitches.map(n=>[n.s,n.f].join(':')).join(','))
+      const contour=pitches.map(n=>n.m-pitches[0].m).join(',')
+      reference??=contour
+      assert.equal(contour,reference)
+      if(ending!==2){
+        const vi=s.bars[3]
+        assert.equal(vi.root,(key+9)%12)
+        assert.equal(vi.type,ending===0?1:2)
+        assert.ok(Math.abs(pitches.at(-1).m-pitches[0].m)<=2)
+      }
+      for (const b of s.bars) {
+        assert.ok(b.points.every(n=>n.name && n.finger>=1 && n.finger<=4 && n.f>=b.range[0] && n.f<=b.range[1]))
+        assert.equal(b.slots.length,level===5?8:4)
+        assert.deepEqual(new Set(b.backing.map(n=>n.m%12)),new Set(b.pcs))
+      }
     }
+    assert.equal(positions.size,5)
   }
 })

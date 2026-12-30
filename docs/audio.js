@@ -1,6 +1,6 @@
 // Additive plucked-string model. Shorter decay for the upper partials,
 // with pick position and a mellow neck pickup shaping the spectrum.
-let ctx,master,room,bus,tones=new Map(),timer,frame,playing='',beat=0,actions=[],stopAt=Infinity
+let ctx,master,room,bus,tones=new Map(),frame,playing='',transport=null
 function sound(){
  if(!ctx){
   ctx=new (window.AudioContext||window.webkitAudioContext)()
@@ -61,44 +61,150 @@ function tick(when,accent){
 function silence(){
  if(bus){let old=bus;old.gain.setTargetAtTime(0,ctx.currentTime,.009);setTimeout(()=>old.disconnect(),100);bus=null}
 }
+
+// Mix one dry pass. AudioBufferSourceNode repeats it on the audio thread,
+// so page timers and animation frames never drive the audio clock.
+function renderPass(pattern){
+ const rate=ctx.sampleRate
+ const frames=Math.round(rate*60*pattern.beats/prefs.bpm)
+ const buffer=ctx.createBuffer(1,frames,rate),out=buffer.getChannelData(0)
+ const perBeat=frames/pattern.beats
+ pattern.steps.forEach((notes,i)=>{
+  for(const {m,beats,gain=1,delay=0} of notes){
+   const input=sample(m).getChannelData(0)
+   const start=Math.round(pattern.times[i]*perBeat+delay*rate)
+   const hold=Math.round(beats*perBeat)
+   const end=Math.min(input.length,hold+Math.round(.2*rate),frames-start)
+   const decay=Math.exp(-1/(rate*.037))
+   let level=.62*gain
+   for(let j=0;j<end;j++){
+    if(j>=hold)level*=decay
+    out[start+j]+=input[j]*level
+   }
+  }
+ })
+ // Avoid a discontinuity at the repeat boundary, even at the fastest tempo.
+ const fade=Math.round(.004*rate)
+ for(let i=0;i<fade;i++)out[frames-1-i]*=i/fade
+ return buffer
+}
+function clickTrack(seconds){
+ const rate=ctx.sampleRate,buffer=ctx.createBuffer(1,Math.round(4*seconds*rate),rate)
+ const data=buffer.getChannelData(0)
+ for(let i=0;i<4;i++){
+  const start=Math.round(i*data.length/4)
+  for(let j=0;j<.055*rate;j++){
+   const time=j/rate
+   data[start+j]=.24*Math.sin(2*Math.PI*(i?890:1350)*time)*Math.pow(.0001/.24,time/.055)
+  }
+ }
+ return buffer
+}
+function releaseTransport(){
+ cancelAnimationFrame(frame)
+ if(!transport)return
+ const old=transport
+ transport=null
+ old.source.onended=null
+ old.source.stop(ctx.currentTime+.025)
+ if(old.click)old.click.stop(ctx.currentTime+.025)
+}
 function stop(redraw=true){
- clearInterval(timer);cancelAnimationFrame(frame);playing='';actions=[];stopAt=Infinity
+ releaseTransport();playing=''
  silence()
  if(redraw){clearLight();updatePlayer()}
 }
+function beatAt(t,now=ctx.currentTime){
+ return Math.max(-t.pattern.countIn,(now-t.origin)/t.seconds)
+}
+function paintBeat(){
+ const t=transport
+ if(!t||document.hidden)return
+ const {pattern,end}=t
+ const beat=beatAt(t,ctx.currentTime+.001)
+ if(ctx.currentTime>=end){finishPass(t);return}
+ if(beat<0){
+  const n=Math.floor(beat)+pattern.countIn
+  if(n!==t.last){
+   $('#primary').textContent='预备 '+(n+1)+' / '+pattern.countIn
+   showBeat(n); t.last=n
+  }
+ }else{
+  const phase=beat%pattern.beats
+  let step=pattern.times.length-1
+  while(step>0&&pattern.times[step]>phase)step--
+  if(t.last!==step||!t.started){
+   if(!t.started)updatePlayer()
+   t.started=true;t.last=step
+   pattern.paint(step)
+   showBeat(Math.floor(beat)%4)
+  }
+ }
+ frame=requestAnimationFrame(paintBeat)
+}
+function finishPass(t){
+ if(transport!==t)return
+ if(!t.loop)t.pattern.paint(t.pattern.steps.length-1)
+ stop()
+}
+function playPass(pattern){
+ const previous=transport
+ const buffer=previous&&previous.bpm===prefs.bpm?previous.source.buffer:renderPass(pattern)
+ const seconds=buffer.duration/pattern.beats
+ const clickBuffer=prefs.metro?clickTrack(seconds):null
+ // When tempo or loop changes, continue at the same musical position.
+ const now=ctx.currentTime
+ const beat=previous?beatAt(previous,now):-pattern.countIn
+ if(previous&&now>=previous.end){finishPass(previous);return}
+ if(previous){releaseTransport();silence();sound()}
+ const start=now+(previous ? .008 : .055)
+ const origin=start-beat*seconds,when=Math.max(start,origin)
+ const offset=(Math.max(0,beat)%pattern.beats)*seconds
+ const source=ctx.createBufferSource()
+ source.buffer=buffer;source.loop=prefs.loop;source.connect(bus)
+ const end=prefs.loop?Infinity:when+buffer.duration-offset
+ const t=transport={source,pattern,seconds,origin,end,bpm:prefs.bpm,loop:prefs.loop}
+ source.onended=()=>finishPass(t)
+ for(let i=Math.ceil(beat);i<0;i++)tick(origin+i*seconds,i===-pattern.countIn)
+ source.start(when,offset)
+ if(clickBuffer){
+  // Keep four-beat accents independent of odd-length arpeggios.
+  const click=t.click=ctx.createBufferSource()
+  click.buffer=clickBuffer;click.loop=true;click.connect(bus)
+  click.start(when,(Math.max(0,beat)%4)*clickBuffer.duration/4)
+  if(Number.isFinite(end))click.stop(end)
+ }
+ paintBeat()
+}
+function refreshTransport(){
+ if(transport)playPass(transport.pattern)
+}
+function syncVisuals(){
+ cancelAnimationFrame(frame)
+ if(!transport||document.hidden)return
+ if(ctx.state==='suspended'||ctx.state==='interrupted')ctx.resume()
+ transport.last=null
+ paintBeat()
+}
+document.addEventListener('visibilitychange',syncVisuals)
+function beatGrid(length,unit,swing=false){
+ return Array.from({length},(_,i)=>swing&&unit===.5&&i%2 ? Math.floor(i/2)+2/3 : i*unit)
+}
+function startPattern(kind,steps,unit,paint,countIn=0,swing=false){
+ stop();sound();playing=kind;updatePlayer()
+ playPass({steps,times:beatGrid(steps.length,unit,swing),paint,countIn,beats:steps.length*unit})
+}
 function run(kind){
  if(playing===kind){stop();return}
- stop();sound();playing=kind;updatePlayer()
- let next=ctx.currentTime+.06,index=0
  const prog=page===1,block=prog?progression():[current()],split=kind==='split'
  let line=block[0].points
  if(split&&direction===1)line=line.slice().reverse()
  if(split&&direction===2)line=line.concat(line.slice(0,-1).reverse())
- let count=split?line.length:4*block.length
- function schedule(){
-  while(next<ctx.currentTime+.13&&next<stopAt){
-   let dur=60/prefs.bpm,t=next,j=index%count,b=j%4,part=split?0:Math.floor(j/4)
-   let item=block[part]
-   if(prefs.metro)tick(t,index%4===0)
-   if(split)pluck(line[j].m,t,dur*.94)
-   else if(!b)strum(item.points,t,dur*3.86)
-   actions.push([t,()=>{
-    if(prog&&activeBar!==part){activeBar=part;refreshBoard()}
-    showBeat(indexForLight)
-    if(split||!b)light(split?[line[j]]:item.points)
-   }])
-   const indexForLight=index%4
-   next+=dur;index++
-   if(!prefs.loop&&index%count===0)stopAt=next
-  }
- }
- startClock(schedule)
-}
-function startClock(schedule){
- function draw(){
-  while(actions.length&&actions[0][0]<=ctx.currentTime+.012)actions.shift()[1]()
-  if(ctx.currentTime>=stopAt){stop();return}
-  frame=requestAnimationFrame(draw)
- }
- schedule();timer=setInterval(schedule,30);draw()
+ const steps=split?line.map(p=>[{m:p.m,beats:.94}]):
+  block.flatMap(item=>[item.points.map((p,i)=>({m:p.m,beats:3.86,gain:.63,delay:i*.018})),[],[],[]])
+ startPattern(kind,steps,1,j=>{
+  const part=split?0:Math.floor(j/4)
+  if(prog&&activeBar!==part){activeBar=part;refreshBoard()}
+  light(split?[line[j]]:block[part].points)
+ })
 }

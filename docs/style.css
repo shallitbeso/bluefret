@@ -350,3 +350,49 @@ dialog::backdrop{background:#141a2955;backdrop-filter:blur(3px)}
 }
 @media(max-width:370px){.score .phrase small{display:none}}
 .saved button:first-child{white-space:normal;text-align:left}
+.regions{display:flex;align-items:center;gap:12px;margin-top:12px;color:var(--muted);font-size:.9rem}
+.regions .segmented{margin-left:0}
+.regions .regions-list button{padding-inline:13px;gap:3px}
+.regions [data-do=hints]{margin-left:auto;color:var(--blue);padding:8px 1px}
+.blind{min-height:116px;background:#f6f7fa;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px;gap:8px;text-align:center;font-size:.95rem;color:var(--muted)}
+.blind strong{font:700 1.65rem Georgia,serif;color:var(--ink)}
+@media(max-width:920px){
+ .regions{flex-wrap:wrap;gap:8px}
+ .regions .regions-list{flex:1}
+ .regions .regions-list button{flex:1;padding-inline:5px}
+}
+@media(max-width:720px){
+ .regions{margin-top:9px}
+ .regions>span{display:none}
+ .regions .regions-list{flex-basis:100%}
+ .regions .regions-list button{padding-inline:0;font-size:.81rem}
+ .regions .regions-list button svg{width:11px}
+ .regions .feel button{padding-inline:13px}
+ .regions+.score{margin-top:9px}
+}
+.score.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.score.four .phrase{padding-inline:10px}
+.score.four.eighth .pitches button{font-size:.86rem}
+@media(max-width:1120px){.score.four.eighth .pitches{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:1000px){
+ .study-filters .select span{display:none}
+ .study-filters .segmented button{padding-inline:9px}
+}
+@media(max-width:790px){
+ .score.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .score.four .pitches{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .study-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .study-filters .display{grid-row:2;grid-column:2}
+ .study-filters .display,.study-filters .backOnly{margin:0;justify-self:stretch}
+ .study-filters .segmented button{padding-inline:3px;flex:1}
+ .study-filters .select select{width:100%;min-width:0}
+}
+@media(max-width:510px){
+ .study-filters{grid-template-columns:repeat(6,1fr)}
+ .study-filters .studyKey{grid-column:1/3}
+ .study-filters .ending{grid-column:3/7}
+ .study-filters .backOnly{grid-column:1/4}
+ .study-filters .display{grid-column:4/7}
+ .study-filters .segmented button{font-size:.82rem;padding-inline:1px}
+ .score.four .phrase{padding-inline:6px}
+}
