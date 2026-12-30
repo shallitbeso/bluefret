@@ -60,16 +60,23 @@ function sequenceUI(){
  let seq=sequences[progType]
  return '<div class="filters progress">'+select('progRoot','调性',roots,progRoot)+select('progType','进行',sequences.map(s=>s[0]),progType)+group('display',['音名','级数','指法'],display)+'</div><div class="measures '+(progType===3?'long':'')+'">'+progression().map((l,i)=>'<button data-do="bar" data-id="'+i+'" aria-pressed="'+(activeBar===i)+'"><span>'+seq[1].split(' ')[i]+'</span>'+l.title+'</button>').join('')+'</div>'
 }
+// Phones get the whole neck in a swipeable strip. Wider screens show a 12-fret window.
+const slideQuery=matchMedia('(max-width:720px),(max-height:500px) and (pointer:coarse)')
+const neckFrets=20
 function board(l){
  let fs=l.range||l.points.map(p=>p.f),highest=Math.max(...fs),lowest=Math.min(...fs)
- let span=innerWidth<=510?6:innerWidth<=720?8:12
- let start=span===12?Math.max(0,highest-span):Math.max(0,Math.floor((lowest+highest-span-1)/2))
- let end=start+span,open=lowest===0
+ let slide=slideQuery.matches,span=slide?neckFrets:12
+ let start=slide?0:Math.max(0,highest-span)
+ let end=start+span,open=slide||lowest===0
+ let muted=s=>!l.mode&&!l.points.some(p=>p.s===s)
+ let stringName=s=>'<span class="tuning">'+('EADGBE'[s])+'</span>'+(muted(s)?'<span class="dead">×</span>':'')
  let left=p=>(prefs.reverse?100-p:p)+'%',fx=f=>left((f-start-.5)*100/span)
  let shapeTag=l.study?'':l.mode===1?'<span class="shape-tag">'+shapeLabel(l)+'</span>':''
  let html='<div class="board-title"><div class="identity"><strong>'+l.title+'</strong>'+shapeTag+(l.study?'':favButton(l))+'<span class="mini-notes">'+l.names.join('　')+'</span></div><div class="legend"><span><i></i>根音</span><span><i></i>'+(l.mode===2?'音阶音':'和弦音')+'</span>'+(!l.study&&display!==2?'<button data-do="others" title="显示其他音位" aria-label="其他音位" aria-pressed="'+prefs.others+'"><b class="switch"></b>其他音位</button>':'')+'</div></div>'
  if(l.study&&hideHints)return '<div class="blind"><strong>'+l.title+'</strong><span>在 '+l.range.join('–')+' 品找出旋律。点击上面的圆点可单独试听。</span></div>'
- html+='<div class="scroll" tabindex="0" aria-label="交互吉他指板"><div class="neck-area '+(open?'has-open ':'')+(prefs.reverse?'reverse':'')+'"><div class="neck '+(start===0?'nut':'')+'">'
+ // String names stay put while the neck moves underneath.
+ if(slide)html+='<div class="slide '+(prefs.reverse?'reverse':'')+'"><div class="string-names">'+[5,4,3,2,1,0].map(s=>'<div style="top:'+((5-s)*20)+'%">'+stringName(s)+'</div>').join('')+'</div>'
+ html+='<div class="scroll" tabindex="0" aria-label="交互吉他指板'+(slide?'，左右滑动查看其他品位':'')+'"><div class="neck-area '+(open?'has-open ':'')+(prefs.reverse?'reverse':'')+'"><div class="neck '+(start===0?'nut':'')+'">'
  if(open)html+='<span class="fret-num open-zero" title="空弦">0</span>'
  for(let f=start+1;f<=end;f++){
   html+='<span class="fret-num" style="left:'+fx(f)+'">'+f+'</span>'
@@ -77,8 +84,7 @@ function board(l){
   for(let h of (f%12===0?[30,70]:[3,5,7,9].includes(f%12)?[50]:[]))html+='<span class="inlay" style="left:'+fx(f)+';top:'+h+'%"></span>'
  }
  for(let s=5;s>=0;s--){
-  let off=!l.mode&&!l.points.some(p=>p.s===s)
-  html+='<div class="string" style="top:'+((5-s)*20)+'%;--weight:'+(1.25+(5-s)*.47)+'px"><span class="tuning">'+('EADGBE'[s])+'</span>'+(off?'<span class="dead">×</span>':'')
+  html+='<div class="string" style="top:'+((5-s)*20)+'%;--weight:'+(1.25+(5-s)*.47)+'px">'+(slide?'':stringName(s))
   for(let f=open?0:start+1;f<=end;f++){
    let main=l.points.find(p=>p.f===f&&p.s===s),p=main||l.point(s,f)
    if(!main&&(l.study||f===0||p.i<0||display===2||!prefs.others))continue
@@ -87,7 +93,7 @@ function board(l){
   }
   html+='</div>'
  }
- return html+'</div></div></div>'
+ return html+'</div></div></div>'+(slide?'</div>':'')
 }
 function player(){
  return '<div class="player"><div class="playbuttons"><button id="primary" class="primary" data-do="start"></button>'+(!page&&!mode?'<button id="split" class="secondary" data-do="split"></button>':page===0?select('direction','方向',['上行','下行','上下行'],direction):'')+'<button class="square" id="loop" data-do="loop" aria-label="循环播放" title="循环播放">'+icon('repeat',21)+'</button></div><b class="divider"></b><div class="tempo"><button data-do="metro" id="metro" aria-label="节拍器" title="开启或关闭节拍器">'+icon('metro',23)+'</button><div class="counter"><button data-do="slower" aria-label="减速">−</button><label><input type="number" id="bpm" aria-label="每分钟拍数" min="35" max="220" value="'+prefs.bpm+'"> BPM</label><button data-do="faster" aria-label="加速">+</button></div><div class="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>'+volume()+'</div>'
@@ -124,12 +130,38 @@ function render(){
  $('#view').innerHTML='<section class="panel">'+(page===0?tabs():'')+'<div class="inside">'+(page===0?filters():page===3?studyUI():sequenceUI())+'<div id="board">'+board(l)+'</div></div>'+player()+'</section><section id="details">'+details(l)+'</section>'
  updatePlayer();centerBoard()
 }
+// Rendering replaces the scroller, so its position and the shape it was centred on live here.
+// During an automatic glide neckLeft already holds the destination, so a redraw cannot cut it short.
+let neckLeft=0,neckShape='',gliding=false,touchedNeck=-Infinity
+const browsingNeck=()=>performance.now()-touchedNeck<2500
+for(let type of ['pointerdown','touchmove','wheel','keydown'])document.addEventListener(type,e=>{if(e.target.closest?.('.slide .scroll')){touchedNeck=performance.now();gliding=false}},{passive:true})
+document.addEventListener('scroll',e=>{if(!gliding&&e.target.matches?.('.slide .scroll'))neckLeft=e.target.scrollLeft},{capture:true,passive:true})
+function scrollNeck(sc,left,smooth){
+ left=Math.max(0,Math.min(left,sc.scrollWidth-sc.clientWidth))
+ if(slideQuery.matches){neckLeft=left;gliding=true}
+ sc.scrollTo({left,behavior:smooth&&!matchMedia('(prefers-reduced-motion:reduce)').matches?'smooth':'instant'})
+}
+// Horizontal extent of some notes in scroller coordinates.
+function noteExtent(sc,notes){
+ let edge=sc.getBoundingClientRect().left-sc.scrollLeft,rects=notes.map(n=>n.getBoundingClientRect())
+ return [Math.min(...rects.map(r=>r.left))-edge,Math.max(...rects.map(r=>r.right))-edge]
+}
 function centerBoard(){
- let sc=$('.scroll'),el=all('.note:not(.ghost)')
- if(sc&&el.length&&sc.scrollWidth>sc.clientWidth){
-  let xs=el.map(e=>e.getBoundingClientRect().x-sc.getBoundingClientRect().x+sc.scrollLeft)
-  sc.scrollLeft=(Math.min(...xs)+Math.max(...xs)-sc.clientWidth)/2+15
+ let sc=$('.scroll')
+ if(!sc)return
+ let l=current(),shape=[slideQuery.matches,prefs.reverse,page,l.study?l.range:favId(l)].join()
+ let first=!neckShape
+ if(slideQuery.matches){
+  scrollNeck(sc,neckLeft)
+  // Changing labels or the active bar within one position keeps the current view.
+  if(shape===neckShape||(playing&&browsingNeck()))return
  }
+ neckShape=shape
+ let notes=all('.note:not(.ghost)')
+ if(l.study&&slideQuery.matches)notes=all('.fret-num').filter(n=>+n.textContent>=l.range[0]&&+n.textContent<=l.range[1])
+ if(!notes.length||sc.scrollWidth<=sc.clientWidth)return
+ let [from,to]=noteExtent(sc,notes)
+ scrollNeck(sc,(from+to-sc.clientWidth)/2,slideQuery.matches&&!first)
 }
 function refreshBoard(){
  let l=current()
@@ -144,13 +176,14 @@ function light(points){
  all('.lit').forEach(n=>n.classList.remove('lit'))
  for(let p of points){
   let n=$('.note[data-s="'+p.s+'"][data-f="'+p.f+'"]')
-  if(n){
-   n.classList.add('lit')
-   let sc=$('.scroll'),r=sc.getBoundingClientRect(),x=n.getBoundingClientRect().x
-   if(x<r.left||x+35>r.right)sc.scrollLeft+=x-r.left-sc.clientWidth/2
-  }
+  if(n)n.classList.add('lit')
   document.querySelectorAll('.degrees button')[p.i]?.classList.add('lit')
  }
+ // Follow the music, unless the player is looking at another part of the neck.
+ let sc=$('.scroll'),lit=all('.note.lit')
+ if(!sc||!lit.length||browsingNeck())return
+ let [from,to]=noteExtent(sc,lit)
+ if(from<sc.scrollLeft||to>sc.scrollLeft+sc.clientWidth)scrollNeck(sc,(from+to-sc.clientWidth)/2,slideQuery.matches)
 }
 function hear(points){
  stop();sound();if(points.length===1)pluck(points[0].m,ctx.currentTime);else strum(points,ctx.currentTime)
@@ -171,7 +204,7 @@ function settings(){
  popup('练习设置','<div class="setting">左手吉他指板<button data-do="left" aria-label="左手吉他指板" aria-pressed="'+prefs.reverse+'"><b class="switch"></b></button></div><div class="setting">显示其他音位<button data-do="others" aria-label="显示其他音位" aria-pressed="'+prefs.others+'"><b class="switch"></b></button></div><div class="setting">播放时开启节拍器<button data-do="metro" aria-label="播放时开启节拍器" aria-pressed="'+prefs.metro+'"><b class="switch"></b></button></div><p>使用标准调弦，六弦至一弦依次为 E A D G B E。收藏与设置保存在当前浏览器。</p>')
 }
 function guide(){
- popup('指板指南','<h3>先认方向</h3><p>横线代表琴弦，最上面是一弦，最下面是六弦。下方的数字表示品位。× 表示弹和弦时要避开或闷住这根弦。</p><h3>看颜色，听音高</h3><p>橙色是根音，蓝色是当前指型的其他音。浅色圆圈标出同组音在其他位置的分布。点击任意音符即可试听。</p><h3>切换指板标记</h3><p>音名显示实际的音。级数表示它和根音的关系，例如 ♭3 是小三度。指法中的 0 代表空弦，1、2、3、4 分别代表食指、中指、无名指和小指。同一手指按住多根弦时可以横按。</p><h3>Drop 2 和弦</h3><p>把密集排列中从上往下数的第二个音降低一个八度。例如将 G、B、C、E 中的 C 降低一个八度，就得到 C、G、B、E。原位和三个转位分别以根音、三音、五音、七音或六音作低音。</p><h3>琶音的五个指型</h3><p>C、A、G、E、D 代表五种开放和弦的形状。固定根音，依次切换指型，找出相邻指型共用的根音。超出琴枕的指型会整体移高一个八度。</p><h3>跟着节拍弹</h3><p>点击节拍器图标打开节拍声。每个和弦持续四拍，分解播放时每拍弹一个音。空格键可播放或停止。</p>')
+ popup('指板指南','<h3>先认方向</h3><p>横线代表琴弦，最上面是一弦，最下面是六弦。下方的数字表示品位。在手机上左右滑动指板，可以查看 0 到 20 品。× 表示弹和弦时要避开或闷住这根弦。</p><h3>看颜色，听音高</h3><p>橙色是根音，蓝色是当前指型的其他音。浅色圆圈标出同组音在其他位置的分布。点击任意音符即可试听。</p><h3>切换指板标记</h3><p>音名显示实际的音。级数表示它和根音的关系，例如 ♭3 是小三度。指法中的 0 代表空弦，1、2、3、4 分别代表食指、中指、无名指和小指。同一手指按住多根弦时可以横按。</p><h3>Drop 2 和弦</h3><p>把密集排列中从上往下数的第二个音降低一个八度。例如将 G、B、C、E 中的 C 降低一个八度，就得到 C、G、B、E。原位和三个转位分别以根音、三音、五音、七音或六音作低音。</p><h3>琶音的五个指型</h3><p>C、A、G、E、D 代表五种开放和弦的形状。固定根音，依次切换指型，找出相邻指型共用的根音。超出琴枕的指型会整体移高一个八度。</p><h3>跟着节拍弹</h3><p>点击节拍器图标打开节拍声。每个和弦持续四拍，分解播放时每拍弹一个音。空格键可播放或停止。</p>')
 }
 function lessonSteps(){
  let l=current(),t=page===1?['先听一遍完整进行，跟着节拍数到四，每小节的第一拍只弹根音。','每小节弹一次完整和弦。换和弦前让手指贴近琴弦，缩短移动距离。','打开循环，第二遍只弹每个和弦的三音和七音，听相邻和弦之间的连接。']:mode===0?['切到「指法」，按实色圆点把手指放好。逐弦拨响，确认每个音都清楚。','切到「级数」，分解播放，依次唱出 '+l.points.map(p=>p.degree).join('、')+'。再同时弹响这个和弦。','点下方按钮，在相同根音上练习琶音。注意和弦中各音的排列顺序可能与琶音不同。']:mode===1?[shapeTip(l),'选择「上下行」，每拍弹一个音。上行时依次唱出 '+l.points.map(p=>p.degree).join('、')+'，下行时原路返回。','保持 '+l.title+' 不变，切到 '+caged[(l.pos+1)%5].label+'。找出两个指型共有的音，试着从这里换把。']:['以 60 BPM 上行，遇到根音时停一下，记住它在每根弦上的位置。','下行时先唱下一个音，再弹出来核对。连续弹准三次后把速度提高 5 BPM。','选三个相邻的音，自编一句两小节的旋律。保留节奏，把最后一个音改成根音。']
@@ -276,7 +309,7 @@ document.addEventListener('click',e=>{
   case 'recall':openLesson(favorites[i]);return
   case 'related':mode=2;types[2]=i;positions[2]=0;break
   case 'lesson':lessonSteps();return
-  case 'advance':modal.close();if(!page&&mode!==2){setType(types[mode]);mode=1-mode;if(positions[1]>=5)positions[1]=0;break}tempo(60);stop();$('.player').scrollIntoView({block:'end'});run(page?'sequence':'split');return
+  case 'advance':modal.close();if(!page&&mode!==2){setType(types[mode]);mode=1-mode;if(positions[1]>=5)positions[1]=0;break}tempo(60);stop();$('.panel').scrollIntoView({block:'end'});run(page?'sequence':'split');return
   case 'level':quizLevel=i;question=null;score=[0,0];break
   case 'reset':question=null;score=[0,0];break
   case 'next':case 'listen':case 'compare':{
@@ -297,5 +330,5 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();if(playing)stop();else if(page===2)$('[data-do=listen]').click();else $('#primary').click()
  }
 })
-for(let q of ['(max-width:510px)','(max-width:720px)'])matchMedia(q).addEventListener('change',()=>{if(page!==2)refreshBoard()})
+slideQuery.addEventListener('change',()=>{if(page!==2)refreshBoard()})
 window.addEventListener('DOMContentLoaded',route)

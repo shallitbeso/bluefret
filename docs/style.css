@@ -84,8 +84,12 @@ select{font-weight:600;appearance:none;background:none;border:none;padding:0 34p
 .note{width:var(--size);height:var(--size);top:0;transform:translate(-50%,-50%)!important;border-radius:100%;background:var(--blue);color:#fff;font:700 1rem Arial,sans-serif;box-shadow:0 1px 3px #39220755,0 0 0 1.6px #fff9ef;transition:box-shadow .12s,scale .12s}
 .note.tonic{background:var(--orange)}
 .note.ghost{width:calc(var(--size)*.79);height:calc(var(--size)*.79);background:#fff9ed;border:1px solid #ad9f86;color:#7d6f59;box-shadow:0 1px 2px #27210f14;font-size:.8125rem;font-weight:600}
-.note:hover,.note.lit{color:white;background:#153590;box-shadow:0 0 0 3px #fff,0 0 0 6px #194ac754;z-index:2}
-.note.tonic:hover,.note.tonic.lit{background:#db4612;box-shadow:0 0 0 3px #fff,0 0 0 6px #ed592566}
+.note.lit{color:white;background:#153590;box-shadow:0 0 0 3px #fff,0 0 0 6px #194ac754;z-index:2}
+.note.tonic.lit{background:#db4612;box-shadow:0 0 0 3px #fff,0 0 0 6px #ed592566}
+@media(hover:hover){
+ .note:hover{color:white;background:#153590;box-shadow:0 0 0 3px #fff,0 0 0 6px #194ac754;z-index:2}
+ .note.tonic:hover{background:#db4612;box-shadow:0 0 0 3px #fff,0 0 0 6px #ed592566}
+}
 .note.lit{scale:1.08;transform-origin:0 0}
 .player{border-top:1px solid var(--line);margin-top:17px;padding:21px 34px;gap:25px;background:#fafaf6}
 .playbuttons,.tempo,.volume{gap:12px}
@@ -396,3 +400,52 @@ dialog::backdrop{background:#141a2955;backdrop-filter:blur(3px)}
  .study-filters .segmented button{font-size:.82rem;padding-inline:1px}
  .score.four .phrase{padding-inline:6px}
 }
+
+/* Swipeable neck. app.js adds .slide on phones, in either orientation. */
+.slide{--fret:clamp(42px,12.8vw,56px);--size:32px;--gap:27px;--pad:14px;--names:calc(var(--pad) + 30px);display:flex;margin-inline:calc(-1*var(--pad));position:relative}
+.slide.reverse{flex-direction:row-reverse}
+.slide .string-names{position:relative;flex:0 0 var(--names);height:180px;margin-top:22px;z-index:3}
+.string-names>div{position:absolute;width:100%}
+.slide .string-names .tuning{left:var(--pad);right:auto}
+.slide .string-names .dead{left:calc(var(--pad) + 15px);right:auto}
+.slide.reverse .string-names .tuning{left:auto;right:var(--pad)}
+.slide.reverse .string-names .dead{left:auto;right:calc(var(--pad) + 15px)}
+@media(min-width:721px){.slide{--pad:18px}}
+@media(min-width:801px){.slide{--pad:24px}}
+.slide .scroll{flex:1;min-width:0;margin:0;padding:0;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+.slide .neck-area,.slide .neck-area.reverse{width:max-content;min-width:0;padding:22px 14px 50px 50px}
+.slide .neck-area.reverse{padding:22px 50px 50px 14px}
+.slide .neck{width:calc(var(--fret)*20);height:180px}
+/* The visible dot stays small, the touch area fills most of its fret. */
+.slide .note:after{content:"";position:absolute;inset:-2px -6px;border-radius:8px}
+.slide .note.ghost:after{inset:-6px -9px}
+/* Fade the cut edge next to the string names as a hint that the neck continues. */
+.slide:before{content:"";position:absolute;z-index:2;pointer-events:none;top:0;bottom:0;left:var(--names);width:12px;background:linear-gradient(90deg,var(--card),transparent)}
+.slide.reverse:before{left:auto;right:var(--names);transform:scaleX(-1)}
+
+button,a,select,input{touch-action:manipulation}
+body{padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+header{margin-inline:calc(-1*env(safe-area-inset-left)) calc(-1*env(safe-area-inset-right));padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}
+@media(max-width:720px){
+ .brand{height:54px}nav{height:42px}
+ .hero{height:84px}.hero>div{padding-top:15px}.kicker{margin-bottom:5px}
+ .hero img{width:min(56%,240px)}
+ /* iOS zooms the page when a focused field is smaller than 16px. */
+ .select select,.study-filters .studyKey select,.study-filters .select select{font-size:1rem}
+ .select{height:44px}.segmented button{min-height:36px}
+ .primary,.secondary,.square{height:46px}.square{width:46px;flex:none}
+ .counter{height:44px}.counter button{width:42px}#metro{width:42px;height:44px}.volume button{width:36px;height:44px}
+ .pitches button{min-height:36px}
+ .regions [data-do=hints]{min-height:40px}
+ .modal-title button{width:44px;height:44px;margin:-10px -12px -10px 0}
+ .fav{width:36px;height:40px}.legend button{position:relative}.legend button:after{content:"";position:absolute;inset:-12px 0 -12px 0}
+}
+/* Keep the play buttons within thumb reach while the panel is on screen.
+   The negative offset leaves the 55px tempo row below the fold until you scroll to it. */
+@media(max-width:720px) and (min-height:560px){
+ .panel{overflow:clip}
+ .player{position:sticky;bottom:calc(env(safe-area-inset-bottom)/2 - 55px);z-index:5;padding-block:11px;box-shadow:0 -5px 14px #38280112}
+ #toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+}
+/* Safari does not blend the artwork with the root background, so give it a backdrop here. */
+.hero{isolation:isolate;background:var(--paper)}
