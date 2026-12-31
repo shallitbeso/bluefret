@@ -31,7 +31,7 @@ let quizLevel=0,question=null,score=[0,0],flash,toastTimer
 const pages=['基础练习','和弦进行','听力训练','琶音连接'],hashes=['practice','progressions','ear','connect']
 function notice(s){clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').classList.add('show');toastTimer=setTimeout(()=>$('#toast').classList.remove('show'),1900)}
 function options(){return {mode,root,type:types[mode],pos:positions[mode],layout:prefs.arpLayout}}
-function progression(){return sequences[progType][2].map(([r,type,pos])=>lesson({root:mod(progRoot+r),type,pos,mode:0}))}
+function progression(){return progressionChords(progRoot,progType)}
 function current(){return page===3?study.bars[barIndex]:page===1?progression()[activeBar]:lesson(options())}
 function select(id,label,items,selected){
  return '<label class="select '+id+'"><span>'+label+'</span><select id="'+id+'" aria-label="'+label+'">'+items.map((n,i)=>'<option value="'+i+'" '+(i==selected?'selected':'')+'>'+n+'</option>').join('')+'</select>'+icon('down',16)+'</label>'
@@ -63,7 +63,7 @@ function filters(){
 }
 function sequenceUI(){
  let seq=sequences[progType]
- return '<div class="filters progress">'+select('progRoot','调性',roots,progRoot)+select('progType','进行',sequences.map(s=>s[0]),progType)+group('display',['音名','级数','指法'],display)+'</div><div class="measures '+(progType===3?'long':'')+'">'+progression().map((l,i)=>'<button data-do="bar" data-id="'+i+'" aria-pressed="'+(activeBar===i)+'"><span>'+seq[1].split(' ')[i]+'</span>'+l.title+'</button>').join('')+'</div>'
+ return '<div class="filters progress">'+select('progRoot','调性',roots,progRoot)+select('progType','进行',sequences.map(s=>s[0]),progType)+group('display',['音名','级数','指法'],display)+'</div><div class="measures '+(seq[2].length>4?'long':'')+'">'+progression().map((l,i)=>'<button data-do="bar" data-id="'+i+'" aria-pressed="'+(activeBar===i)+'"><span>'+seq[1].split(' ')[i]+'</span>'+l.title+'</button>').join('')+'</div>'
 }
 // Phones get the whole neck in a swipeable strip. Wider screens show a 12-fret window.
 const slideQuery=matchMedia('(max-width:720px),(max-height:500px) and (pointer:coarse)')

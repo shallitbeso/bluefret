@@ -8,8 +8,8 @@ const vm = require('node:vm')
 const source = ['music.js', 'connect.js'].map(file =>
   fs.readFileSync(path.join(__dirname, '../docs', file), 'utf8')
 ).join('\n')
-const {lesson, chords, arpeggios, scales, makeStudy, studies} =
-  vm.runInNewContext(source + '\n;({lesson,chords,arpeggios,scales,makeStudy,studies})')
+const {lesson, chords, arpeggios, scales, makeStudy, studies, sequences, progressionChords} =
+  vm.runInNewContext(source + '\n;({lesson,chords,arpeggios,scales,makeStudy,studies,sequences,progressionChords})')
 const keys = Array.from({length:12}, (_,i) => i)
 
 test('CAGED anchors, ascending pitches and coverage in all keys', () => {
@@ -130,4 +130,23 @@ test('Shell chords use only root, third and seventh or sixth on both string sets
     assert.deepEqual(new Set(p.map(n=>n.i)),new Set([0,1,2]))
     assert.ok(shell.degrees.every(d=>!d.includes('5')))
   }
+})
+
+test('ii–V–I cycles end on VI7 or vi7 in every key', () => {
+  const dominant=sequences.findIndex(s=>s[1]==='ii7 V7 Imaj7 VI7')
+  const minor=sequences.findIndex(s=>s[1]==='ii7 V7 Imaj7 vi7')
+  for(const key of keys){
+    for(const [index,lastType] of [[dominant,2],[minor,1]]){
+      const bars=progressionChords(key,index)
+      assert.deepEqual(Array.from(bars,b=>(b.root-key+12)%12),[2,7,0,9])
+      assert.deepEqual(Array.from(bars,b=>b.type),[1,2,0,lastType])
+      const last=bars[3]
+      const sounded=new Set(last.points.map(n=>(n.m-last.root)%12))
+      assert.deepEqual(sounded,new Set([0,lastType===2?4:3,7,10]))
+      assert.equal(last.names[1].at(0),bars[2].names[0].at(0))
+    }
+  }
+  assert.deepEqual(Array.from(progressionChords(0,dominant),b=>b.title),['Dm7','G7','Cmaj7','A7'])
+  assert.deepEqual(Array.from(progressionChords(0,minor),b=>b.title),['Dm7','G7','Cmaj7','Am7'])
+  assert.deepEqual(Array.from(progressionChords(6,dominant),b=>b.title),['G♯m7','C♯7','F♯maj7','D♯7'])
 })

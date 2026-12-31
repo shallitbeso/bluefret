@@ -218,7 +218,15 @@ function lesson(o){
 const sequences=[
  ['大调 ii–V–I','ii7 V7 Imaj7',[[2,1,0],[7,2,1],[0,0,0]]],
  ['小调 ii–V–i','iiø7 V7 i6',[[2,3,0],[7,2,1],[0,6,0]]],
- ['循环进行 I–vi–ii–V','Imaj7 vi7 ii7 V7',[[0,0,0],[9,1,1],[2,1,0],[7,2,1]]],
+ ['循环进行 ii–V–I–VI7','ii7 V7 Imaj7 VI7',[[2,1,0],[7,2,1],[0,0,0],[9,2,1]]],
+ ['循环进行 ii–V–I–vi7','ii7 V7 Imaj7 vi7',[[2,1,0],[7,2,1],[0,0,0],[9,1,1]]],
  ['爵士布鲁斯 · 12 小节','I7 IV7 I7 I7 IV7 IV7 I7 VI7 ii7 V7 I7 V7',[[0,2,0],[5,2,1],[0,2,0],[0,2,0],[5,2,1],[5,2,1],[0,2,0],[9,2,1],[2,1,0],[7,2,1],[0,2,0],[7,2,1]]]
 ]
+function progressionChords(key,index){
+ return sequences[index][2].map(([offset,type,pos])=>{
+  const degree=natural.indexOf(offset)+1
+  const rootName=spell(key,String(degree))
+  return lesson({mode:0,root:mod(key+offset),rootName,type,pos})
+ })
+}
 if(typeof module!=='undefined')module.exports={lesson,chords,arpeggios,scales,roots}
