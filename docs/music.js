@@ -3,16 +3,26 @@ const mod=x=>(x%12+12)%12
 // Intervals are spelled diatonically. Positions run from the sixth to the first string.
 // Each grip contains offsets from the root fret followed by the left-hand fingers.
 const chords=[
- ['大七和弦','maj7','1 3 5 7',[[0,2,1,2,null,'1324'],[0,null,1,1,0,null,'1231'],[0,2,2,2,'1333']],'大七度离高八度的根音只差半音。先弹七音，再弹高八度的根音，听听旋律如何落稳。'],
- ['小七和弦','m7','1 ♭3 5 ♭7',[[0,2,0,1,null,'1312'],[0,null,0,0,0,null,'2333'],[0,2,1,1,'1423']],'小三度决定了小调色彩。把它和同根音的属七和弦交替弹奏，只移动三音。'],
- ['属七和弦','7','1 3 5 ♭7',[[0,2,0,2,null,'1314'],[0,null,0,1,0,null,'1121'],[0,2,1,2,'1324']],'三音和降七音相隔三全音。弹完属七和弦，再弹根音高纯四度的大七和弦，听张力如何消解。'],
- ['半减七和弦','m7♭5','1 ♭3 ♭5 ♭7',[[0,1,0,1,null,'1213'],[0,null,0,0,-1,null,'2341'],[0,1,1,1,'1222']],'从小七和弦出发，把五音降低半音。半减七常用作小调 ii–V–i 里的第一个和弦。'],
- ['减七和弦','dim7','1 ♭3 ♭5 𝄫7',[[0,1,-1,1,null,'2314'],[0,null,-1,0,-1,null,'3142'],[0,1,0,1,'1324']],'四个音依次相隔小三度。把整个指型平移三品，听相同的四个音怎样重新排列。'],
- ['大六和弦','6','1 3 5 6',[[0,2,-1,2,null,'2314'],[0,null,-1,1,0,null,'2143'],[0,2,0,2,'1314']],'用六音代替大七音，试着把大六和弦放在一段大调进行的结尾。'],
- ['小六和弦','m6','1 ♭3 5 6',[[0,2,-1,1,null,'2413'],[0,null,-1,0,0,null,'2133'],[0,2,0,1,'1312']],'小三度与大六度构成三全音。试着在小调乐句的结尾停在这个和弦上。']
+ ['大七和弦','maj7','1 3 5 7',[[0,2,1,2,null,'1324'],[0,null,1,1,0,null,'1231'],[0,2,2,2,'1333']]],
+ ['小七和弦','m7','1 ♭3 5 ♭7',[[0,2,0,1,null,'1312'],[0,null,0,0,0,null,'2333'],[0,2,1,1,'1423']]],
+ ['属七和弦','7','1 3 5 ♭7',[[0,2,0,2,null,'1314'],[0,null,0,1,0,null,'1121'],[0,2,1,2,'1324']]],
+ ['半减七和弦','m7♭5','1 ♭3 ♭5 ♭7',[[0,1,0,1,null,'1213'],[0,null,0,0,-1,null,'2341'],[0,1,1,1,'1222']]],
+ ['减七和弦','dim7','1 ♭3 ♭5 𝄫7',[[0,1,-1,1,null,'2314'],[0,null,-1,0,-1,null,'3142'],[0,1,0,1,'1324']]],
+ ['大六和弦','6','1 3 5 6',[[0,2,-1,2,null,'2314'],[0,null,-1,1,0,null,'2143'],[0,2,0,2,'1314']]],
+ ['小六和弦','m6','1 ♭3 5 6',[[0,2,-1,1,null,'2413'],[0,null,-1,0,0,null,'2133'],[0,2,0,1,'1312']]]
 ]
-const arpeggios=[...chords,['属九和弦','9','1 3 5 ♭7 9','在属七琶音的基础上加入大九度。']]
+const arpeggios=[...chords,['属九和弦','9','1 3 5 ♭7 9']]
 const dropStrings=['6–3 弦','5–2 弦','4–1 弦'],inversions=['原位','第一转位','第二转位','第三转位']
+const shellStart=3+dropStrings.length*inversions.length
+// Fifth-string bass: R–3–7 on strings 5,4,3. Sixth-string bass: R–7–3 on 6,4,3.
+function shellChord(root,bass,degrees,point){
+ const third=interval(degrees[1]),upper=interval(degrees[2])
+ const offsets=bass===1?[0,third-5,upper-10]:[0,upper-10,third-3]
+ const fingers=bass===1?(upper===9?(third===4?'211':'312'):'213'):(upper===9?'213':'123')
+ let fret=mod(root-tunings[bass])
+ if(fret+Math.min(...offsets)<1)fret+=12
+ return [bass,2,3].map((s,i)=>point(s,fret+offsets[i],Number(fingers[i])))
+}
 // Closed voices [a,b,c,d] become [c-12,a,b,d]. For bass i, the
 // low-to-high degree indices are i, i+2, i+3, i+1 (modulo four).
 function dropTwo(pos,pcs,point){
@@ -37,18 +47,18 @@ function dropTwo(pos,pcs,point){
  return frets.map((f,j)=>point(start+j,f,fingers[j]))
 }
 const scales=[
- ['大调音阶','Ionian','1 2 3 4 5 6 7','在大七和弦上练习。把第 1、3、5、7 级放在强拍，其余音用来衔接。'],
- ['多利亚调式','Dorian','1 2 ♭3 4 5 6 ♭7','适合小七和弦。先弹小七琶音，再加上大六度，感受多利亚调式的亮色。'],
- ['混合利底亚调式','Mixolydian','1 2 3 4 5 6 ♭7','适合属七和弦。先弹三音和降七音，再用相邻音阶音引向这两个音。'],
- ['利底亚调式','Lydian','1 2 3 ♯4 5 6 7','在大七和弦上，把升四级当作旋律的停留音，和自然四级比较。'],
- ['自然小调','Aeolian','1 2 ♭3 4 5 ♭6 ♭7','对比自然小调和多利亚调式。只改变第六级，听它与五音的距离。'],
- ['弗里几亚调式','Phrygian','1 ♭2 ♭3 4 5 ♭6 ♭7','反复练习降二级到根音的半音下行，听清它和自然小调的区别。'],
- ['洛克里亚调式','Locrian','1 ♭2 ♭3 4 ♭5 ♭6 ♭7','在半减七和弦上练习。先找到降五音，再向下经过四音回到小三音。'],
- ['旋律小调','Melodic minor','1 2 ♭3 4 5 6 7','爵士旋律小调上行、下行使用相同的音。留意小三度和大七度的组合。'],
- ['和声小调','Harmonic minor','1 2 ♭3 4 5 ♭6 7','把第六级到第七级单独拿出来慢练。这两个音之间相隔三个半音。'],
- ['小调五声音阶','Minor pentatonic','1 ♭3 4 5 ♭7','先用根音、小三音和四音做问句，再从降七音向下弹作回答。'],
- ['布鲁斯音阶','Blues','1 ♭3 4 ♭5 5 ♭7','在四音和五音中间加入降五音。把它当作经过音，再试着滑向五音。'],
- ['属七比波普音阶','Bebop dominant','1 2 3 4 5 6 ♭7 7','从根音开始连续弹八分音符，在降七级与根音之间加入大七级，让和弦音落在正拍。']
+ ['大调音阶','Ionian','1 2 3 4 5 6 7'],
+ ['多利亚调式','Dorian','1 2 ♭3 4 5 6 ♭7'],
+ ['混合利底亚调式','Mixolydian','1 2 3 4 5 6 ♭7'],
+ ['利底亚调式','Lydian','1 2 3 ♯4 5 6 7'],
+ ['自然小调','Aeolian','1 2 ♭3 4 5 ♭6 ♭7'],
+ ['弗里几亚调式','Phrygian','1 ♭2 ♭3 4 5 ♭6 ♭7'],
+ ['洛克里亚调式','Locrian','1 ♭2 ♭3 4 ♭5 ♭6 ♭7'],
+ ['旋律小调','Melodic minor','1 2 ♭3 4 5 6 7'],
+ ['和声小调','Harmonic minor','1 2 ♭3 4 5 ♭6 7'],
+ ['小调五声音阶','Minor pentatonic','1 ♭3 4 5 ♭7'],
+ ['布鲁斯音阶','Blues','1 ♭3 4 ♭5 5 ♭7'],
+ ['属七比波普音阶','Bebop dominant','1 2 3 4 5 6 ♭7 7']
 ]
 const modes=['和弦','琶音','音阶'], grips=['五弦根音','六弦根音','四弦根音'], paths=['五弦起 · 单八度','六弦起 · 单八度','六弦起 · 双八度']
 // Movable major-seventh reference shapes, low to high strings.
@@ -94,14 +104,14 @@ const illustratedShapes={
  }
 }
 const shapeVariants={
- 'm7♭5':['m7',[7],'从小七开始，把每个 5 降低一品，变成 ♭5。'],
- dim7:['m7',[7,10],'先从小七降五音得到半减七，再把 ♭7 降低一品，变成 𝄫7。'],
- '6':['7',[10],'从属七开始，把每个 ♭7 降低一品，变成 6。'],
- m6:['m7',[10],'从小七开始，把每个 ♭7 降低一品，变成 6。']
+ 'm7♭5':['m7',[7]],
+ dim7:['m7',[7,10]],
+ '6':['7',[10]],
+ m6:['m7',[10]]
 }
 function illustratedShape(root,pos,symbol,point){
  const letter=caged[pos].label[0]
- const [family,lower,change]=shapeVariants[symbol]||[symbol,[],'']
+ const [family,lower]=shapeVariants[symbol]||[symbol,[]]
  const layout=illustratedShapes[family][letter]
  const notes=layout.map((row,s)=>row.map(f=>f-Number(lower.includes(mod(tunings[s]+f)))))
  // Register all qualities against the same anchor, including the high C form.
@@ -122,7 +132,7 @@ function illustratedShape(root,pos,symbol,point){
  const points=notes.flatMap((row,s)=>row.map(f=>place(s,f)))
  // Only the G forms of maj7 and dominant 7 show a second location for E.
  const alternate=letter==='G'?(family==='maj7'?place(3,9):family==='7'?place(4,5):null):null
- return {points,alternate,change}
+ return {points,alternate}
 }
 function arpeggioShape(root,pos,degrees,point){
  const shape=caged[pos], major=[0,4,7,11]
@@ -163,11 +173,16 @@ function spell(root,degree,rootName=roots[root]){
 }
 function lesson(o){
  let {mode,root,type,pos}=o, row=[chords,arpeggios,scales][mode][type]
- let degrees=row[2].split(' '), pcs=degrees.map(d=>mod(root+interval(d))), names=degrees.map(d=>spell(root,d,o.rootName))
+ const shell=mode===0&&pos>=shellStart
+ const degrees=row[2].split(' ')
+ if(shell)degrees.splice(2,1) // omit the fifth from the fretboard, playback and degree buttons
+ const pcs=degrees.map(d=>mod(root+interval(d))), names=degrees.map(d=>spell(root,d,o.rootName))
  const layout=mode===1&&pos<caged.length&&o.layout!=='legacy'?'chart':'legacy'
- let points=[],alternate=null,change=''
+ let points=[],alternate=null
  function point(s,f,finger){let m=tunings[s]+f,i=pcs.indexOf(m%12);return {s,f,m,i,finger,name:names[i],degree:degrees[i]}}
- if(!mode&&pos>=3){
+ if(shell){
+  points=shellChord(root,pos===shellStart?1:0,degrees,point)
+ }else if(!mode&&pos>=3){
   points=dropTwo(pos,pcs,point)
  }else if(!mode){
   let start=[1,0,2][pos],shape=row[3][pos],steps=shape.slice(0,-1),fingers=shape.at(-1),fi=0
@@ -177,7 +192,7 @@ function lesson(o){
  }else if(mode===1 && pos<caged.length){
   if(layout==='chart'){
    const shape=illustratedShape(root,pos,row[1],point)
-   points=shape.points;alternate=shape.alternate;change=shape.change
+   points=shape.points;alternate=shape.alternate
   }else points=arpeggioShape(root,pos,degrees,point)
  }else{
   // The three older octave exercises remain available via prior bookmarks.
@@ -198,12 +213,12 @@ function lesson(o){
    points.push(p)
   }
  }
- return {root,type,mode,pos,layout,points,alternate,change,names,degrees,pcs,point,title:(o.rootName||roots[root])+(mode===2?' '+row[1]:row[1])+(!mode&&pos>=3&&points[0].i?'/'+points[0].name:''),name:row[0].replace('和弦',m=>mode===1?'琶音':m),tip:row.at(-1)}
+ return {root,type,mode,pos,layout,points,alternate,names,degrees,pcs,point,title:(o.rootName||roots[root])+(mode===2?' '+row[1]:row[1])+(!mode&&pos>=3&&points[0].i?'/'+points[0].name:''),name:row[0].replace('和弦',m=>mode===1?'琶音':m)}
 }
 const sequences=[
- ['大调 ii–V–I','ii7 V7 Imaj7',[[2,1,0],[7,2,1],[0,0,0]],'听第二个和弦的七音向下走半音，落到主和弦的三音。'],
- ['小调 ii–V–i','iiø7 V7 i6',[[2,3,0],[7,2,1],[0,6,0]],'先把小调的三个和弦弹熟，再对比大调 ii–V–I 的收尾。'],
- ['循环进行 I–vi–ii–V','Imaj7 vi7 ii7 V7',[[0,0,0],[9,1,1],[2,1,0],[7,2,1]],'打开循环，让最后的属七和弦自然回到开头的主和弦。'],
- ['爵士布鲁斯 · 12 小节','I7 IV7 I7 I7 IV7 IV7 I7 VI7 ii7 V7 I7 V7',[[0,2,0],[5,2,1],[0,2,0],[0,2,0],[5,2,1],[5,2,1],[0,2,0],[9,2,1],[2,1,0],[7,2,1],[0,2,0],[7,2,1]],'每个和弦弹一小节。先数清四拍，再试着只在第二拍和第四拍轻扫。']
+ ['大调 ii–V–I','ii7 V7 Imaj7',[[2,1,0],[7,2,1],[0,0,0]]],
+ ['小调 ii–V–i','iiø7 V7 i6',[[2,3,0],[7,2,1],[0,6,0]]],
+ ['循环进行 I–vi–ii–V','Imaj7 vi7 ii7 V7',[[0,0,0],[9,1,1],[2,1,0],[7,2,1]]],
+ ['爵士布鲁斯 · 12 小节','I7 IV7 I7 I7 IV7 IV7 I7 VI7 ii7 V7 I7 V7',[[0,2,0],[5,2,1],[0,2,0],[0,2,0],[5,2,1],[5,2,1],[0,2,0],[9,2,1],[2,1,0],[7,2,1],[0,2,0],[7,2,1]]]
 ]
 if(typeof module!=='undefined')module.exports={lesson,chords,arpeggios,scales,roots}

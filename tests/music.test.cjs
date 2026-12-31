@@ -56,7 +56,7 @@ test('All 1,080 ii–V–I studies use five distinct positions and match the sel
     let reference
     for(let pos=0;pos<5;pos++){
       const s=makeStudy(level,key,pos,ending)
-      assert.ok(!s.tip.includes('undefined') && !s.link.includes('undefined'))
+      assert.ok(s.bars.every(bar=>bar.title && !bar.title.includes('undefined')))
       assert.equal(s.bars.length,ending===2?3:4)
       const pitches=s.bars.flatMap(b=>b.slots).filter(Boolean)
       positions.add(pitches.map(n=>[n.s,n.f].join(':')).join(','))
@@ -113,5 +113,21 @@ test('Changing quality moves only the indicated degree on the same string',()=>{
       })
       if(b.alternate)assert.equal(b.points.filter(n=>n.m===b.alternate.m).length,1)
     }
+  }
+})
+
+test('Shell chords use only root, third and seventh or sixth on both string sets', () => {
+  const intervals=[[4,11],[3,10],[4,10],[3,10],[3,9],[4,9],[3,9]]
+  for(const root of keys) for(const type of chords.keys()) for(const pos of [15,16]){
+    const shell=lesson({mode:0,root,type,pos})
+    const [third,upper]=intervals[type]
+    const p=shell.points, fifthString=pos===15
+    assert.deepEqual(Array.from(p,n=>n.s),fifthString?[1,2,3]:[0,2,3])
+    assert.equal(p[0].m%12,root)
+    assert.deepEqual(Array.from(p,n=>n.m-p[0].m),fifthString?[0,third,upper]:[0,upper,third+12])
+    assert.equal(shell.names.length,3)
+    assert.ok(p.every(n=>n.f>=1 && n.f<=14 && n.finger>=1 && n.finger<=4 && shell.names[n.i]===n.name))
+    assert.deepEqual(new Set(p.map(n=>n.i)),new Set([0,1,2]))
+    assert.ok(shell.degrees.every(d=>!d.includes('5')))
   }
 })
