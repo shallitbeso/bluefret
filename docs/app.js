@@ -21,11 +21,12 @@ all('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon,21))
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem('bf-'+k))??d}catch{return d}}
 const write=(k,d)=>{try{localStorage.setItem('bf-'+k,JSON.stringify(d))}catch{notice('浏览器未启用本地存储，本次更改仅在当前页面生效')}}
 let prefs={volume:70,bpm:80,metro:false,loop:false,others:true,showChartOthers:true,arpLayout:'chart',reverse:false,...read('prefs',{})}
-let mode=0,root=0,types=[0,0,0],positions=[0,1,0],display=1,page=0,activeBar=0,progType=0,progRoot=0,lastVolume=70
+const gripOrder=[1,0,2] // 六弦、五弦、四弦根音，保留原指型编号
+let mode=0,root=0,types=[0,0,0],positions=[gripOrder[0],1,0],display=1,page=0,activeBar=0,progType=0,progRoot=0,lastVolume=70
 const directions=[0,2,0] // 琶音默认上下行，音阶默认上行
 const shapeOrder=[1,2,3,4,0] // A G E D C
 const otherKey=()=>page===0&&mode===1&&positions[1]<5&&prefs.arpLayout==='chart'?'showChartOthers':'others'
-let normalPos=0,dropPos=11,shellPos=shellStart
+let normalPos=positions[0],dropPos=11,shellPos=shellStart+gripOrder[0]
 const dropIndex=pos=>Math.floor((pos-3)/4)
 let quizLevel=0,question=null,score=[0,0],flash,toastTimer
 const pages=['基础练习','和弦进行','听力训练','琶音连接'],hashes=['practice','progressions','ear','connect']
@@ -33,8 +34,8 @@ function notice(s){clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast'
 function options(){return {mode,root,type:types[mode],pos:positions[mode],layout:prefs.arpLayout}}
 function progression(){return progressionChords(progRoot,progType)}
 function current(){return page===3?study.bars[barIndex]:page===1?progression()[activeBar]:lesson(options())}
-function select(id,label,items,selected){
- return '<label class="select '+id+'"><span>'+label+'</span><select id="'+id+'" aria-label="'+label+'">'+items.map((n,i)=>'<option value="'+i+'" '+(i==selected?'selected':'')+'>'+n+'</option>').join('')+'</select>'+icon('down',16)+'</label>'
+function select(id,label,items,selected,order=[...items.keys()]){
+ return '<label class="select '+id+'"><span>'+label+'</span><select id="'+id+'" aria-label="'+label+'">'+order.map(i=>'<option value="'+i+'" '+(i==selected?'selected':'')+'>'+items[i]+'</option>').join('')+'</select>'+icon('down',16)+'</label>'
 }
 function group(id,items,sel){return '<div class="segmented '+id+'">'+items.map((t,i)=>'<button data-do="'+id+'" data-id="'+i+'" aria-pressed="'+(i===sel)+'">'+t+'</button>').join('')+'</div>'}
 const shapeId=o=>[o.mode,o.root,o.type,o.pos,o.mode===1?o.layout:''].join('-')
@@ -43,10 +44,13 @@ function filters(){
  let choices=[chords,arpeggios,scales][mode]
  let shell=mode===0&&positions[0]>=shellStart
  let drop=mode===0&&positions[0]>=3&&!shell
- let shapeControl=mode===1?'<div class="shape-pick" role="group" aria-label="CAGED 指型">'+group('shape',shapeOrder.map(i=>caged[i].label),shapeOrder.indexOf(positions[1]))+'</div>':select('position','指型',mode===0?grips:paths,positions[mode])
- if(mode===0){
+ let shapeControl
+ if(mode===1)shapeControl='<div class="shape-pick" role="group" aria-label="CAGED 指型">'+group('shape',shapeOrder.map(i=>caged[i].label),shapeOrder.indexOf(positions[1]))+'</div>'
+ else if(mode===2)shapeControl=select('position','指型',paths,positions[mode])
+ else{
   if(drop)shapeControl=select('strings','弦组',dropStrings,dropIndex(dropPos))
-  if(shell)shapeControl=select('shell','指型',grips.slice(0,2),shellPos-shellStart)
+  else if(shell)shapeControl=select('shell','指型',grips,shellPos-shellStart,gripOrder.slice(0,2))
+  else shapeControl=select('position','指型',grips,normalPos,gripOrder)
   shapeControl=group('voicing',['常用','Drop 2','Shell Chords'],shell?2:+drop)+shapeControl
  }
  let more=''
