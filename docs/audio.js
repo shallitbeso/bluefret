@@ -27,8 +27,11 @@ function sample(m){
  let sr=ctx.sampleRate,b=ctx.createBuffer(1,Math.round(sr*3.9),sr),a=b.getChannelData(0)
  let freq=440*2**((m-69)/12)
  for(let k=1;k<=16;k++){
-  let f=freq*k*Math.sqrt(1+.000013*k*k)
+  // Keep the fundamental in tune and stretch only the higher partials.
+  let f=freq*k*Math.sqrt(1+.000013*(k*k-1))
+  if(f>=sr/2)break
   let amplitude=Math.sin(k*.61)*Math.sin(k*.38)*1.8/(k**1.35)/(1+(f/2600)**2)
+  amplitude*=k===1?1.45:.78
   let w=2*Math.PI*f/sr,decay=Math.exp(-(1.03+.235*k+.00042*f)/sr)
   let y=0,prev=-Math.sin(w)*amplitude,coef=2*Math.cos(w)*decay
   for(let i=0;i<a.length;i++){a[i]+=y;let x=coef*y-prev*decay*decay;prev=y;y=x}
@@ -197,6 +200,7 @@ function startPattern(kind,steps,unit,paint,countIn=0,swing=false){
 function run(kind){
  if(playing===kind){stop();return}
  const prog=page===1,block=prog?progression():[current()],split=kind==='split'
+ const direction=directions[mode]
  let line=block[0].points
  if(split&&direction===1)line=line.slice().reverse()
  if(split&&direction===2)line=line.concat(line.slice(0,-1).reverse())

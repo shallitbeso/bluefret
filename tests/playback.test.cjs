@@ -69,3 +69,38 @@ test('No background animation is needed to stay in the loop or recover the curre
   assert.equal(seen.at(-1),26)
   assert.equal(events.length,1)
 })
+
+test('Each string and fret plays at concert pitch with a clear fundamental', () => {
+  const {lesson}=require('../docs/music.js')
+  const board=lesson({mode:1,type:0,root:0,pos:1})
+  const {player,ctx}=environment()
+  const rate=ctx.sampleRate
+  const openHz=[82.406889,110,146.832384,195.997718,246.941651,329.627557]
+  // Compare phase in two adjacent Hann windows of the actual playback buffer.
+  function measure(data,hz,start){
+    let re=0,im=0
+    const size=rate/4
+    for(let j=0;j<size;j++){
+      const i=start+j, angle=2*Math.PI*i*hz/rate
+      const v=data[i]*(1-Math.cos(2*Math.PI*j/size))
+      re+=v*Math.cos(angle)
+      im-=v*Math.sin(angle)
+    }
+    return {phase:Math.atan2(im,re),power:re*re+im*im}
+  }
+  const samples=new Map()
+  for(const [s,open] of openHz.entries())for(let f=0;f<=20;f++){
+    const {m}=board.point(s,f)
+    const expected=open*2**(f/12)
+    assert.ok(Math.abs(440*2**((m-69)/12)-expected)<.001)
+    if(samples.has(m))continue
+    const data=player.renderPass({steps:[[{m,beats:1}]],times:[0],beats:1}).getChannelData(0)
+    const a=measure(data,expected,rate/20),b=measure(data,expected,rate/20+rate/4)
+    const delta=b.phase-a.phase
+    const measured=expected+Math.atan2(Math.sin(delta),Math.cos(delta))*2/Math.PI
+    assert.ok(Math.abs(1200*Math.log2(measured/expected))<.1, 'MIDI '+m)
+    assert.ok(a.power>measure(data,2*expected,rate/20).power)
+    samples.set(m,measured)
+  }
+  assert.equal(samples.size,45)
+})

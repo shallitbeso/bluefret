@@ -3,7 +3,6 @@ const icons={
  guitar:'<path d="M14 8l5-5 2 2-5 5M15 9c-2-3-6-2-7 1-.4 1.2-.8 1.5-2 1.7C1 12.6 2 18 4 20s7.4 3 8.4-2c.2-1.2.5-1.6 1.7-2 3-1 4-5 1-7ZM18 3l3 3M6 16l2 2"/><circle cx="11" cy="13" r="1.5"/>',
  music:'<path d="M9 18V5l12-2v13M9 9l12-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="16" rx="3" ry="2.5"/>',
  ear:'<path d="M3 14v-3a9 9 0 1 1 18 0v3"/><rect x="3" y="12" width="5" height="9" rx="2"/><rect x="16" y="12" width="5" height="9" rx="2"/>',
- heart:'<path d="M20.6 4.9a5.4 5.4 0 0 0-7.6 0l-1 1-1-1A5.4 5.4 0 0 0 3.4 12.6L12 21l8.6-8.4a5.4 5.4 0 0 0 0-7.7Z"/>',
  settings:'<path d="M10 2h4l.7 2.4 2 .9L19 4.1 21.8 7l-1.2 2.3.8 2 2.1.6v3.6l-2.4.7-.8 2 1.2 2.1-2.9 2.8-2.2-1.2-2 .8-.6 2.2H10l-.7-2.3-2-.9L5 22.9l-2.7-2.8L3.5 18l-.9-2-2.1-.7v-3.7l2.2-.7 1-2L2.5 7l2.8-2.9 2.1 1.2 2-.9Z" transform="translate(1.5 .25) scale(.87)"/><circle cx="12" cy="12" r="3.4"/>',
  grid:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16m6-16v16M3 9h18M3 15h18"/>',
  arp:'<path d="M3 19h4m1-5h4m1-5h4m1-5h3" stroke-width="3"/>',
@@ -16,19 +15,18 @@ const icons={
  volume:'<path d="M3 9h4l5-5v16l-5-5H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
  mute:'<path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/>',
  close:'<path d="M6 6l12 12M6 18 18 6"/>',
- check:'<path d="M4 12l5 5L20 6"/>',bulb:'<path d="M9 18c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9H9Zm1 4h4"/>',
+ check:'<path d="M4 12l5 5L20 6"/>',
  down:'<path d="m6 9 6 6 6-6"/>',wave:'<path d="M2 10v4M6 6v12M10 3v18m4-14v10m4-12v14m4-10v6"/>'
 }
 function icon(n,size=20){return '<svg aria-hidden="true" width="'+size+'" height="'+size+'" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" fill="none">'+icons[n]+'</svg>'}
 all('[data-icon]').forEach(el=>el.outerHTML=icon(el.dataset.icon,21))
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem('bf-'+k))??d}catch{return d}}
 const write=(k,d)=>{try{localStorage.setItem('bf-'+k,JSON.stringify(d))}catch{notice('浏览器未启用本地存储，本次更改仅在当前页面生效')}}
-let prefs={volume:70,bpm:80,metro:false,loop:false,others:true,chartOthers:false,arpLayout:'chart',reverse:false,...read('prefs',{})}
-let favorites=read('favorites',[]),mode=0,root=0,types=[0,0,0],positions=[0,1,0],display=1,page=0,activeBar=0,progType=0,progRoot=0,direction=0,lastVolume=70
-// Numeric positions in pre-CAGED bookmarks meant single/double octave paths.
-favorites=favorites.map(o=>o.mode===1?{...o,pos:o.caged?o.pos:o.pos+caged.length,caged:true,layout:o.layout||'legacy'}:o)
-const shapeOrder=[1,2,3,4,0] // A G E D C, preserving existing bookmark indices.
-const otherKey=()=>page===0&&mode===1&&positions[1]<5&&prefs.arpLayout==='chart'?'chartOthers':'others'
+let prefs={volume:70,bpm:80,metro:false,loop:false,others:true,showChartOthers:true,arpLayout:'chart',reverse:false,...read('prefs',{})}
+let mode=0,root=0,types=[0,0,0],positions=[0,1,0],display=1,page=0,activeBar=0,progType=0,progRoot=0,lastVolume=70
+const directions=[0,2,0] // 琶音默认上下行，音阶默认上行
+const shapeOrder=[1,2,3,4,0] // A G E D C
+const otherKey=()=>page===0&&mode===1&&positions[1]<5&&prefs.arpLayout==='chart'?'showChartOthers':'others'
 let normalPos=0,dropPos=11
 const isDrop=o=>o.mode===0&&o.pos>=3
 const dropIndex=pos=>Math.floor((pos-3)/4)
@@ -43,8 +41,7 @@ function select(id,label,items,selected){
  return '<label class="select '+id+'"><span>'+label+'</span><select id="'+id+'" aria-label="'+label+'">'+items.map((n,i)=>'<option value="'+i+'" '+(i==selected?'selected':'')+'>'+n+'</option>').join('')+'</select>'+icon('down',16)+'</label>'
 }
 function group(id,items,sel){return '<div class="segmented '+id+'">'+items.map((t,i)=>'<button data-do="'+id+'" data-id="'+i+'" aria-pressed="'+(i===sel)+'">'+t+'</button>').join('')+'</div>'}
-const favId=o=>[o.mode,o.root,o.type,o.pos,o.mode===1?o.layout:''].join('-')
-function favButton(l){let on=favorites.some(o=>favId(o)===favId(l));return '<button class="fav" data-do="favorite" aria-label="'+(on?'取消收藏':'收藏指型')+'" aria-pressed="'+on+'" title="'+(on?'取消收藏':'收藏指型')+'">'+icon('heart',21)+'</button>'}
+const shapeId=o=>[o.mode,o.root,o.type,o.pos,o.mode===1?o.layout:''].join('-')
 function tabs(){return '<div class="tabline"><div class="tabs">'+modes.map((m,i)=>'<button aria-pressed="'+(mode===i)+'" data-do="tab" data-id="'+i+'">'+icon(['grid','arp','scale'][i],21)+m+'</button>').join('')+'</div></div>'}
 function filters(){
  let choices=[chords,arpeggios,scales][mode]
@@ -79,7 +76,7 @@ function board(l){
  let stringName=s=>'<span class="tuning">'+('EADGBE'[s])+'</span>'+(muted(s)?'<span class="dead">×</span>':'')
  let left=p=>(prefs.reverse?100-p:p)+'%',fx=f=>left((f-start-.5)*100/span)
  let shapeTag=l.study?'':l.mode===1?'<span class="shape-tag">'+shapeLabel(l)+'</span>':''
- let html='<div class="board-title"><div class="identity"><strong>'+l.title+'</strong>'+shapeTag+(l.study?'':favButton(l))+'<span class="mini-notes">'+l.names.join('　')+'</span></div><div class="legend"><span><i></i>根音</span><span><i></i>'+(l.mode===2?'音阶音':'和弦音')+'</span>'+(!l.study&&display!==2?'<button data-do="others" title="显示其他音位" aria-label="其他音位" aria-pressed="'+prefs[otherKey()]+'"><b class="switch"></b>其他音位</button>':'')+'</div></div>'
+ let html='<div class="board-title"><div class="identity"><strong>'+l.title+'</strong>'+shapeTag+'<span class="mini-notes">'+l.names.join('　')+'</span></div><div class="legend"><span><i></i>根音</span><span><i></i>'+(l.mode===2?'音阶音':'和弦音')+'</span>'+(!l.study&&display!==2?'<button data-do="others" title="显示其他音位" aria-label="其他音位" aria-pressed="'+prefs[otherKey()]+'"><b class="switch"></b>其他音位</button>':'')+'</div></div>'
  if(l.study&&hideHints)return '<div class="blind"><strong>'+l.title+'</strong><span>在 '+l.range.join('–')+' 品找出旋律。点击上面的圆点可单独试听。</span></div>'
  // String names stay put while the neck moves underneath.
  if(slide)html+='<div class="slide '+(prefs.reverse?'reverse':'')+'"><div class="string-names">'+[5,4,3,2,1,0].map(s=>'<div style="top:'+((5-s)*20)+'%">'+stringName(s)+'</div>').join('')+'</div>'
@@ -104,14 +101,13 @@ function board(l){
  return html+'</div></div></div>'+(slide?'</div>':'')
 }
 function player(){
- return '<div class="player"><div class="playbuttons"><button id="primary" class="primary" data-do="start"></button>'+(!page&&!mode?'<button id="split" class="secondary" data-do="split"></button>':page===0?select('direction','方向',['上行','下行','上下行'],direction):'')+'<button class="square" id="loop" data-do="loop" aria-label="循环播放" title="循环播放">'+icon('repeat',21)+'</button></div><b class="divider"></b><div class="tempo"><button data-do="metro" id="metro" aria-label="节拍器" title="开启或关闭节拍器">'+icon('metro',23)+'</button><div class="counter"><button data-do="slower" aria-label="减速">−</button><label><input type="number" id="bpm" aria-label="每分钟拍数" min="35" max="220" value="'+prefs.bpm+'"> BPM</label><button data-do="faster" aria-label="加速">+</button></div><div class="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>'+volume()+'</div>'
+ return '<div class="player"><div class="playbuttons"><button id="primary" class="primary" data-do="start"></button>'+(page===0&&mode!==0?select('direction','方向',['上行','下行','上下行'],directions[mode]):'')+'<button class="square" id="loop" data-do="loop" aria-label="循环播放" title="循环播放">'+icon('repeat',21)+'</button></div><b class="divider"></b><div class="tempo"><button data-do="metro" id="metro" aria-label="节拍器" title="开启或关闭节拍器">'+icon('metro',23)+'</button><div class="counter"><button data-do="slower" aria-label="减速">−</button><label><input type="number" id="bpm" aria-label="每分钟拍数" min="35" max="220" value="'+prefs.bpm+'"> BPM</label><button data-do="faster" aria-label="加速">+</button></div><div class="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>'+volume()+'</div>'
 }
 function volume(){return '<div class="volume"><button data-do="mute" aria-label="静音或恢复声音">'+icon(prefs.volume?'volume':'mute',22)+'</button><input id="volume" type="range" min="0" max="100" value="'+prefs.volume+'" style="--v:'+prefs.volume+'%" aria-label="音量"></div>'}
 function updatePlayer(){
  if(!$('#primary'))return
  let mainKind=page===3?'study':page===1?'sequence':mode?'split':'chord',on=playing===mainKind
  $('#primary').innerHTML=icon(on?'stop':'play',19)+(on?'停止播放':page===3?(backOnly?'播放伴奏':'播放示范'):page===1?'播放进行':'播放'+modes[mode])
- if($('#split'))$('#split').innerHTML=icon(playing==='split'?'stop':'music',18)+(playing==='split'?'停止播放':'分解播放')
  for(let k of ['metro','loop'])$('#'+k).setAttribute('aria-pressed',prefs[k])
 }
 function shapeTip(l){
@@ -120,14 +116,12 @@ function shapeTip(l){
 }
 function details(l){
  if(l.study)return studyFooter()
- let tip=page===1?sequences[progType][3]:l.mode===1?shapeTip(l):l.tip
- if(isDrop(l))tip=shapeLabel(l)+'。从低到高依次弹 '+l.points.map(p=>p.name).join('、')+'。固定弦组切换转位，先唱出每次变化的低音，再弹整个和弦。'
  let linked=''
  if(!page&&l.mode!==2){
   let match=[0,1,2,6,null,0,7,2][l.type]
   if(match!=null)linked='<button class="text-link related" data-do="related" data-id="'+match+'">'+icon('scale',16)+'练习 '+roots[l.root]+' '+scales[match][0]+'</button>'
  }
- return '<div class="below"><article><h2>'+icon('music',20)+l.name+' · 构成音</h2><div class="degrees">'+l.names.map((n,i)=>'<button data-do="degree" data-id="'+i+'"><strong>'+n+'</strong><span>'+l.degrees[i]+'</span></button>').join('')+'</div></article><article><h2>'+icon('bulb',21)+'练习提示</h2><p>'+tip+'</p><button class="text-link" data-do="lesson">'+icon('book',17)+'分步练习</button>'+linked+'</article></div>'
+ return '<article class="below"><div class="degree-heading"><h2>'+icon('music',20)+l.name+' · 构成音</h2><div><button class="text-link" data-do="lesson">'+icon('book',17)+'分步练习</button>'+linked+'</div></div><div class="degrees">'+l.names.map((n,i)=>'<button data-do="degree" data-id="'+i+'"><strong>'+n+'</strong><span>'+l.degrees[i]+'</span></button>').join('')+'</div></article>'
 }
 function render(){
  $('#nav').innerHTML=[0,3,1,2].map(i=>'<a href="#'+hashes[i]+'" '+(i===page?'aria-current="page"':'')+'>'+icon(['guitar','music','ear','arp'][i],20)+pages[i]+'</a>').join('')
@@ -157,7 +151,7 @@ function noteExtent(sc,notes){
 function centerBoard(){
  let sc=$('.scroll')
  if(!sc)return
- let l=current(),shape=[slideQuery.matches,prefs.reverse,page,l.study?l.range:favId(l)].join()
+ let l=current(),shape=[slideQuery.matches,prefs.reverse,page,l.study?l.range:shapeId(l)].join()
  let first=!neckShape
  if(slideQuery.matches){
   scrollNeck(sc,neckLeft)
@@ -202,17 +196,11 @@ function popup(title,body){
  modal.innerHTML='<div class="modal-title"><h2 id="dialogHeading">'+title+'</h2><button data-do="close" aria-label="关闭">'+icon('close',23)+'</button></div><div class="modal-body">'+body+'</div>'
  if(!modal.open)modal.showModal()
 }
-function saved(){
- popup('我的收藏',favorites.length?favorites.map((o,i)=>{
-  let l=lesson(o)
-  return '<div class="saved"><button data-do="recall" data-id="'+i+'"><strong>'+l.title+'</strong><span>'+l.name+' · '+shapeLabel(o)+(o.mode===1&&o.pos<5?(o.layout==='legacy'?' · 原版':' · 图示'):'')+'</span></button><button data-do="remove" aria-label="移除收藏" data-id="'+i+'">'+icon('close')+'</button></div>'
- }).join(''):'<p>点击指板上方的爱心，收藏常练的和弦、琶音和音阶。</p>')
-}
 function settings(){
- popup('练习设置','<div class="setting">左手吉他指板<button data-do="left" aria-label="左手吉他指板" aria-pressed="'+prefs.reverse+'"><b class="switch"></b></button></div><div class="setting">显示其他音位<button data-do="others" aria-label="显示其他音位" aria-pressed="'+prefs[otherKey()]+'"><b class="switch"></b></button></div><div class="setting">播放时开启节拍器<button data-do="metro" aria-label="播放时开启节拍器" aria-pressed="'+prefs.metro+'"><b class="switch"></b></button></div><p>使用标准调弦，六弦至一弦依次为 E A D G B E。收藏与设置保存在当前浏览器。</p>')
+ popup('练习设置','<div class="setting">左手吉他指板<button data-do="left" aria-label="左手吉他指板" aria-pressed="'+prefs.reverse+'"><b class="switch"></b></button></div><div class="setting">显示其他音位<button data-do="others" aria-label="显示其他音位" aria-pressed="'+prefs[otherKey()]+'"><b class="switch"></b></button></div><div class="setting">播放时开启节拍器<button data-do="metro" aria-label="播放时开启节拍器" aria-pressed="'+prefs.metro+'"><b class="switch"></b></button></div>')
 }
 function lessonSteps(){
- let l=current(),t=page===1?['先听一遍完整进行，跟着节拍数到四，每小节的第一拍只弹根音。','每小节弹一次完整和弦。换和弦前让手指贴近琴弦，缩短移动距离。','打开循环，第二遍只弹每个和弦的三音和七音，听相邻和弦之间的连接。']:mode===0?['切到「指法」，按实色圆点把手指放好。逐弦拨响，确认每个音都清楚。','切到「级数」，分解播放，依次唱出 '+l.points.map(p=>p.degree).join('、')+'。再同时弹响这个和弦。','点下方按钮，在相同根音上练习琶音。注意和弦中各音的排列顺序可能与琶音不同。']:mode===1?[shapeTip(l),'选择「上下行」，每拍弹一个音。上行时依次唱出 '+l.points.map(p=>p.degree).join('、')+'，下行时原路返回。','保持 '+l.title+' 不变，切到 '+caged[(l.pos+1)%5].label+'。找出两个指型共有的音，试着从这里换把。']:['以 60 BPM 上行，遇到根音时停一下，记住它在每根弦上的位置。','下行时先唱下一个音，再弹出来核对。连续弹准三次后把速度提高 5 BPM。','选三个相邻的音，自编一句两小节的旋律。保留节奏，把最后一个音改成根音。']
+ let l=current(),t=page===1?['先听一遍完整进行，跟着节拍数到四，每小节的第一拍只弹根音。','每小节弹一次完整和弦。换和弦前让手指贴近琴弦，缩短移动距离。','打开循环，第二遍只弹每个和弦的三音和七音，听相邻和弦之间的连接。']:mode===0?['切到「指法」，按实色圆点把手指放好。逐弦拨响，确认每个音都清楚。','切到「级数」，逐个点击指板上的实心圆，依次唱出 '+l.points.map(p=>p.degree).join('、')+'。再同时弹响这个和弦。','点下方按钮，在相同根音上练习琶音。注意和弦中各音的排列顺序可能与琶音不同。']:mode===1?[shapeTip(l),'选择「上下行」，每拍弹一个音。上行时依次唱出 '+l.points.map(p=>p.degree).join('、')+'，下行时原路返回。','保持 '+l.title+' 不变，切到 '+caged[(l.pos+1)%5].label+'。找出两个指型共有的音，试着从这里换把。']:['以 60 BPM 上行，遇到根音时停一下，记住它在每根弦上的位置。','下行时先唱下一个音，再弹出来核对。连续弹准三次后把速度提高 5 BPM。','选三个相邻的音，自编一句两小节的旋律。保留节奏，把最后一个音改成根音。']
  popup('分步练习 · '+(page===1?'和弦进行':l.title),t.map((v,i)=>'<div class="step"><b>'+(i+1)+'</b><p>'+v+'</p></div>').join('')+'<button class="primary" data-do="advance">'+(page===1||mode===2?'开始慢练':mode===1?(l.type===7?'对比属七和弦':'回到和弦'):'练习同名琶音')+'</button>')
 }
 const quizSets=[[0,1,2],[0,1,2,3,4,5,6]]
@@ -257,7 +245,7 @@ document.addEventListener('change',e=>{
   case 'type':setType(v);break
   case 'position':positions[mode]=v;if(!mode)normalPos=v;break
   case 'strings':positions[0]=dropPos=3+4*v+(dropPos-3)%4;break
-  case 'direction':direction=v;break
+  case 'direction':directions[mode]=v;break
   case 'progRoot':progRoot=v;activeBar=0;break
   case 'progType':progType=v;activeBar=0;break
   default:return
@@ -292,7 +280,6 @@ document.addEventListener('click',e=>{
   case 'finishStep':stop();finishStep();break
   case 'again':modal.close();course.step=0;loadStudy();break
   case 'start':if(page===3){startStudy();return}run(page===1?'sequence':mode?'split':'chord');return
-  case 'split':run('split');return
   case 'slower':tempo(prefs.bpm-5);return
   case 'faster':tempo(prefs.bpm+5);return
   case 'mute':saveVolume(prefs.volume?0:lastVolume);return
@@ -308,14 +295,6 @@ document.addEventListener('click',e=>{
   case 'bar':activeBar=i;refreshBoard();hear(current().points);return
   case 'settings':settings();return
   case 'close':modal.close();return
-  case 'favorite':{
-   let {mode,root,type,pos,layout}=current(),o={mode,root,type,pos,layout,caged:mode===1},idx=favorites.findIndex(f=>favId(f)===favId(o))
-   if(idx>=0)favorites.splice(idx,1);else favorites.unshift(o)
-   write('favorites',favorites);b.outerHTML=favButton(o);notice(idx>=0?'已取消收藏':'已加入我的收藏');return
-  }
-  case 'saved':saved();return
-  case 'remove':favorites.splice(i,1);write('favorites',favorites);saved();if(page!==2)refreshBoard();return
-  case 'recall':openLesson(favorites[i]);return
   case 'related':mode=2;types[2]=i;positions[2]=0;break
   case 'lesson':lessonSteps();return
   case 'advance':modal.close();if(!page&&mode!==2){setType(types[mode]);mode=1-mode;if(positions[1]>=5)positions[1]=1;break}tempo(60);stop();$('.panel').scrollIntoView({block:'end'});run(page?'sequence':'split');return
